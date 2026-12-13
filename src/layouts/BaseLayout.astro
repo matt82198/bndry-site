@@ -38,6 +38,9 @@ const resources = [
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
+          {resources.map(([href, label]) => (
+            <a href={href} aria-current={href === activePath ? 'page' : undefined}>{label}</a>
+          ))}
         </nav>
         {forum && <label class="identity">Current user
           <select id="current-user">
@@ -53,9 +56,6 @@ const resources = [
       <div class="container wide footer-inner">
         <a href="/"><strong>bndry.dev</strong></a>
         <span>100% Free</span>
-        {resources.map(([href, label]) => (
-          <a href={href} aria-current={href === activePath ? 'page' : undefined}>{label}</a>
-        ))}
       </div>
     </footer>
     <script>

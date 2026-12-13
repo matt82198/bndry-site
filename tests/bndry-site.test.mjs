@@ -122,7 +122,27 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
     }
   });
 
-  it('leads with direct channel links and keeps the labs out of primary navigation', () => {
+  it('groups Channels, Registry, Primitives, Studies and Config lab once in primary navigation', () => {
+    const labels = ['Channels', 'Registry', 'Primitives', 'Studies', 'Config lab'];
+    for (const { route, file } of EXPECTED_ROUTES) {
+      const html = readDistHtml(file);
+      const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0];
+      const footer = html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0];
+      const nav = header.match(/<nav\b[^>]*aria-label="Primary"[^>]*>([\s\S]*?)<\/nav>/)[1];
+      const links = [...nav.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)];
+      assert.deepEqual(links.map(m => m[2]), labels, route);
+      assert.equal(links.map(m => m[0]).join(''), nav.trim().replace(/>\s+</g, '><'), route);
+      const current = links.filter(m => m[1].includes('aria-current='));
+      assert.equal(current.length, 1, route);
+      const activePath = route === '/channels' ? '/' : route;
+      assert.ok(current[0][1].includes(`href="${activePath}"`), route);
+      for (const label of labels) {
+        assert.equal((header + footer).split('>' + label + '</a>').length - 1, 1, route + ' ' + label);
+      }
+    }
+  });
+
+  it('leads with direct channel links and keeps the labs in primary navigation', () => {
     const home = readDistHtml(EXPECTED_ROUTES[0].file);
     assert.match(home, /<h1[^>]*>Channels<\/h1>/);
     for (const token of ['id="home-channel-preview"', 'data-home-thread', '100% Free']) {
@@ -131,10 +151,11 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
     for (const { file } of EXPECTED_ROUTES) {
       const html = readDistHtml(file);
       const nav = html.match(/<nav[^>]*aria-label="Primary"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-      assert.deepEqual(Array.from(nav.matchAll(/href="([^"]+)"/g), m => m[1]), ['/'], 'Channels must lead back to the directory');
+      assert.deepEqual(Array.from(nav.matchAll(/href="([^"]+)"/g), m => m[1]),
+        ['/', '/hub', '/primitives', '/studies', '/pricing'], 'Channels must lead back to the directory followed by the labs');
       assert.match(nav, />Channels<\/a>/);
       for (const route of EXPECTED_ROUTES.slice(2)) {
-        assert.ok(html.split('<footer')[1].includes(`href="${route.route}"`));
+        assert.ok(nav.includes(`href="${route.route}"`) && !html.split('<footer')[1].includes(`href="${route.route}"`));
       }
     }
     for (const { file } of EXPECTED_ROUTES.slice(0, 2)) {
