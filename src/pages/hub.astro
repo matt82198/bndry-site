@@ -25,10 +25,10 @@ const packages = catalog.packages;
         />
       </div>
       <div class="badge-row" role="group" aria-label="Filter by enforcement plane">
-        <button type="button" class="btn sm active" data-filter-plane="all">All ({packages.length})</button>
-        <button type="button" class="btn sm" data-filter-plane="plane-1">Plane 1: JIT Policy</button>
-        <button type="button" class="btn sm" data-filter-plane="plane-2">Plane 2: Stateful Enforcement</button>
-        <button type="button" class="btn sm" data-filter-plane="plane-3">Plane 3: Cryptographic Trust</button>
+        <button type="button" class="btn sm active" aria-pressed="true" data-filter-plane="all">All ({packages.length})</button>
+        <button type="button" class="btn sm" aria-pressed="false" data-filter-plane="plane-1">Plane 1: JIT Policy</button>
+        <button type="button" class="btn sm" aria-pressed="false" data-filter-plane="plane-2">Plane 2: Stateful Enforcement</button>
+        <button type="button" class="btn sm" aria-pressed="false" data-filter-plane="plane-3">Plane 3: Cryptographic Trust</button>
       </div>
       <div id="hub-count" aria-live="polite" class="mono-dim">
         Showing {packages.length} of {packages.length} verified packages
@@ -264,7 +264,9 @@ const packages = catalog.packages;
       btn.addEventListener('click', () => {
         activePlane = btn.getAttribute('data-filter-plane') || 'all';
         document.querySelectorAll('[data-filter-plane]').forEach((b) => {
-          b.classList.toggle('active', b === btn);
+          const isCurrent = b === btn;
+          b.classList.toggle('active', isCurrent);
+          b.setAttribute('aria-pressed', String(isCurrent));
         });
         applyFilter();
       });

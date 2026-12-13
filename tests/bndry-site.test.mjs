@@ -394,3 +394,319 @@ describe('local channel membership and questions', () => {
     assert.deepEqual(app.view(), before);
   });
 });
+
+function parseHexColor(hex) {
+  const clean = hex.trim().replace(/^#/, '');
+  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+  return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16));
+}
+
+function relativeLuminance(hex) {
+  const [r, g, b] = parseHexColor(hex).map(v => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(fg, bg) {
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+describe('channels-first forum polish, accessibility, contrast, and E2E flows', () => {
+  it('removes leftover diagram-tool controls from the rendered thread view and question composer', async () => {
+    const channelsHtml = readDistHtml(EXPECTED_ROUTES[1].file);
+    const threadView = channelsHtml.match(/<article[^>]*id="question"[^>]*>([\s\S]*?)<\/article>/)?.[1];
+    assert.ok(threadView, 'Missing <article id="question"> thread view on /channels');
+    for (const leftover of [
+      'System diagram',
+      'id="diagram-svg"',
+      'id="node-select"',
+      'All nodes',
+      'id="reply-pin-node"',
+      'General answer',
+      'id="copy-mermaid-btn"',
+      'data-zoom=',
+      'data-jump-node=',
+    ]) {
+      assert.ok(
+        !threadView.includes(leftover),
+        `Leftover diagram-tool control "${leftover}" still appears in <article id="question">`
+      );
+    }
+
+    const composerDialog = channelsHtml.match(/<dialog[^>]*id="composer"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
+    assert.ok(composerDialog, 'Missing <dialog id="composer"> on /channels');
+    assert.ok(!composerDialog.includes('Attach a diagram'), 'Composer dialog still shows Attach a diagram');
+    assert.ok(!composerDialog.includes('id="composer-edges"'), 'Composer dialog still shows composer-edges');
+
+    const { answers } = await import('../src/scripts/discussion.js');
+    const renderedReplies = answers(seed.threads[0].replies);
+    assert.ok(renderedReplies.includes(seed.threads[0].replies[0].body), 'Replies must still render answer text');
+    assert.ok(!renderedReplies.includes('data-jump-node'), 'answers() must not render diagram node-jump buttons');
+
+    const studiesHtml = readDistHtml(EXPECTED_ROUTES[4].file);
+    assert.ok(!studiesHtml.includes('Critique diagram'), 'Stale "Critique diagram" copy remains on /studies');
+    const pricingHtml = readDistHtml(EXPECTED_ROUTES[5].file);
+    assert.ok(!pricingHtml.includes('Questions, diagrams and answers'), 'Stale diagram wording remains on /pricing');
+  });
+
+  it('uses user-facing copy in the create-channel dialog with no developer notes', () => {
+    for (const { route, file } of EXPECTED_ROUTES.slice(0, 2)) {
+      const html = readDistHtml(file);
+      const createDialog = html.match(/<dialog[^>]*id="create"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
+      assert.ok(createDialog, `Missing <dialog id="create"> on ${route}`);
+      assert.doesNotMatch(createDialog, /demo user|filtered by/i, `Developer-note wording found in create dialog on ${route}`);
+      assert.match(createDialog, /invited|invite/i, `Create dialog should explain private channel access in user-facing terms on ${route}`);
+    }
+  });
+
+  it('uses consistent tabular sans-serif numerals in the Open column instead of monospace slashed zero', () => {
+    const workspaceCss = fs.readFileSync(path.join(ROOT, 'src', 'styles', 'workspace.css'), 'utf8');
+    const totalMatches = workspaceCss.match(/\.total\s*\{[^}]+\}/g) || [];
+    assert.ok(totalMatches.length > 0, 'Missing .total rule in workspace.css');
+    for (const rule of totalMatches) {
+      assert.ok(!rule.includes('--font-mono'), `.total must not use --font-mono (slashed zero mismatch): ${rule}`);
+    }
+    assert.ok(
+      totalMatches.some(rule => rule.includes('tabular-nums')),
+      '.total must declare font-variant-numeric: tabular-nums for consistent numerals'
+    );
+  });
+
+  it('traps focus, closes on Escape, and restores focus to opener in modal dialogs', async () => {
+    const { wireDialogs } = await import('../src/scripts/dialogs.js');
+
+    function makeControl(name) {
+      const listeners = new Map();
+      return {
+        name,
+        isConnected: true,
+        disabled: false,
+        focused: false,
+        focus() {
+          this.focused = true;
+          doc.activeElement = this;
+        },
+        addEventListener(type, fn) {
+          listeners.set(type, [...(listeners.get(type) || []), fn]);
+        },
+        dispatch(type, event = {}) {
+          for (const fn of listeners.get(type) || []) fn(event);
+        },
+        closest() { return null; },
+      };
+    }
+
+    const trigger = makeControl('open-create');
+    trigger.dataset = { open: 'create' };
+    const firstInput = makeControl('name');
+    const cancelBtn = makeControl('cancel');
+    const submitBtn = makeControl('submit');
+    const output = { textContent: 'Old error' };
+    let formResetCount = 0;
+    const form = { reset() { formResetCount += 1; } };
+    const dialogListeners = new Map();
+    const dialog = {
+      id: 'create',
+      open: false,
+      showModal() {
+        this.open = true;
+        firstInput.focus();
+      },
+      close() {
+        if (!this.open) return;
+        this.open = false;
+        for (const fn of dialogListeners.get('close') || []) fn({});
+      },
+      querySelector(sel) {
+        if (sel === '[data-cancel]') return cancelBtn;
+        if (sel === 'output') return output;
+        if (sel === 'form') return form;
+        return null;
+      },
+      querySelectorAll() {
+        return [firstInput, cancelBtn, submitBtn];
+      },
+      addEventListener(type, fn) {
+        dialogListeners.set(type, [...(dialogListeners.get(type) || []), fn]);
+      },
+      dispatch(type, event = {}) {
+        for (const fn of dialogListeners.get(type) || []) fn(event);
+      },
+    };
+
+    const doc = {
+      activeElement: trigger,
+      querySelector(sel) { return sel === '#create' ? dialog : null; },
+      querySelectorAll(sel) {
+        if (sel === '[data-open]') return [trigger];
+        if (sel === 'dialog') return [dialog];
+        return [];
+      },
+    };
+
+    wireDialogs(doc);
+
+    // Open dialog from trigger
+    trigger.focus();
+    trigger.dispatch('click');
+    assert.equal(dialog.open, true, 'Dialog should open via showModal()');
+    assert.equal(doc.activeElement, firstInput, 'Focus should move into opened dialog');
+
+    // Tab at last focusable wraps to first
+    submitBtn.focus();
+    let prevented = false;
+    dialog.dispatch('keydown', { key: 'Tab', shiftKey: false, preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, 'Tab on last element should preventDefault to trap focus');
+    assert.equal(doc.activeElement, firstInput, 'Tab on last element should wrap to first focusable element');
+
+    // Shift+Tab at first focusable wraps to last
+    firstInput.focus();
+    prevented = false;
+    dialog.dispatch('keydown', { key: 'Tab', shiftKey: true, preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, 'Shift+Tab on first element should preventDefault to trap focus');
+    assert.equal(doc.activeElement, submitBtn, 'Shift+Tab on first element should wrap to last focusable element');
+
+    // Escape closes dialog and restores focus to trigger
+    let escPrevented = false;
+    dialog.dispatch('keydown', { key: 'Escape', preventDefault() { escPrevented = true; } });
+    assert.equal(escPrevented, true, 'Escape should be handled cleanly');
+    assert.equal(dialog.open, false, 'Escape should close dialog');
+    assert.equal(output.textContent, '', 'Closing dialog should clear alert output');
+    assert.equal(formResetCount, 1, 'Closing dialog should reset form');
+    assert.equal(doc.activeElement, trigger, 'Closing dialog should restore focus to the opener button');
+
+    // Visible focus ring & toggle aria-pressed checks on built pages
+    const globalCss = fs.readFileSync(GLOBAL_CSS_PATH, 'utf8');
+    assert.match(globalCss, /:focus-visible\s*\{[^}]*outline:\s*2px\s+solid/, 'global.css must define a visible 2px focus-visible outline');
+    const hubHtml = readDistHtml(EXPECTED_ROUTES[2].file);
+    assert.ok(hubHtml.includes('aria-pressed="true"'), 'Hub filter buttons must expose aria-pressed state');
+    const studiesHtml = readDistHtml(EXPECTED_ROUTES[4].file);
+    assert.ok(studiesHtml.includes('aria-pressed="true"'), 'Simulator toggle buttons must expose aria-pressed state');
+  });
+
+  it('meets WCAG AA contrast ratios (>= 4.5:1 text, >= 3:1 control borders and focus rings) in global.css', () => {
+    const css = fs.readFileSync(GLOBAL_CSS_PATH, 'utf8');
+    const vars = {};
+    for (const match of css.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/g)) {
+      vars[match[1]] = match[2];
+    }
+    const surfaces = ['surface', 'bg', 'bg-code', 'bg-panel'];
+    const textTokens = ['text', 'text-muted', 'text-dim', 'active', 'emerald', 'amber', 'crimson'];
+
+    for (const fg of textTokens) {
+      for (const bg of surfaces) {
+        const ratio = contrastRatio(vars[fg], vars[bg]);
+        assert.ok(
+          ratio >= 4.5,
+          `WCAG AA text contrast failure: --${fg} (${vars[fg]}) on --${bg} (${vars[bg]}) = ${ratio.toFixed(2)}:1 (need >= 4.5:1)`
+        );
+      }
+    }
+    assert.ok(
+      contrastRatio(vars['active'], vars['selection']) >= 4.5,
+      `--active on --selection must meet 4.5:1 (got ${contrastRatio(vars['active'], vars['selection']).toFixed(2)}:1)`
+    );
+    assert.ok(
+      contrastRatio('#ffffff', vars['text']) >= 4.5,
+      `Primary button white text on --text must meet 4.5:1`
+    );
+    assert.ok(
+      contrastRatio('#ffffff', '#36414f') >= 4.5,
+      `Primary button hover white text on #36414f must meet 4.5:1`
+    );
+
+    for (const bg of surfaces) {
+      const borderRatio = contrastRatio(vars['border-bright'], vars[bg]);
+      assert.ok(
+        borderRatio >= 3.0,
+        `WCAG AA control border contrast failure: --border-bright (${vars['border-bright']}) on --${bg} (${vars[bg]}) = ${borderRatio.toFixed(2)}:1 (need >= 3.0:1)`
+      );
+      const focusRatio = contrastRatio(vars['active'], vars[bg]);
+      assert.ok(
+        focusRatio >= 3.0,
+        `WCAG AA focus ring contrast failure: --active (${vars['active']}) on --${bg} (${vars[bg]}) = ${focusRatio.toFixed(2)}:1 (need >= 3.0:1)`
+      );
+    }
+    assert.match(css, /::placeholder\s*\{[^}]*opacity:\s*1/, '::placeholder must set opacity: 1 for Firefox WCAG AA contrast');
+  });
+
+  it('posts questions and answers end-to-end across public and private channels, survives reload, and enforces membership', async () => {
+    const storage = memory();
+
+    // 1. Public channel: ask question, post two answers, survive reload
+    const session1 = await forum(storage);
+    const pubQ = session1.ask('debugging', {
+      title: 'Why does the test runner hang on Windows?',
+      body: 'A child process inherits stdout and never closes.',
+      kind: 'Unsolved',
+    });
+    assert.equal(pubQ.status, 'Open');
+    assert.equal(pubQ.author, '@mira');
+
+    session1.answer(pubQ.id, 'Close inherited stdio handles or pass stdio: ignore.');
+    session1.switchUser('@leo');
+    const session2 = await forum(storage);
+    session2.answer(pubQ.id, 'Also check for unref() on background timers.');
+
+    const reloadedPublic = (await forum(storage)).view();
+    const foundPub = reloadedPublic.threads.find(t => t.id === pubQ.id);
+    assert.ok(foundPub, 'Public question must survive reload');
+    assert.equal(foundPub.status, 'Answered');
+    assert.equal(foundPub.replies.length, 2);
+    assert.equal(foundPub.replies[0].author, '@mira');
+    assert.equal(foundPub.replies[1].author, '@leo');
+
+    // 2. Private channel: creator asks & answers -> non-member blocked -> invited member can see, ask, answer -> survives reload
+    const leoApp = await forum(storage);
+    assert.equal(leoApp.view().currentUser, '@leo');
+    const privChannel = leoApp.createChannel({
+      name: 'release-prep',
+      description: 'Internal rollout checklist',
+      visibility: 'private',
+    });
+    const privQ = leoApp.ask(privChannel.id, {
+      title: 'Is the schema migration reversible?',
+      body: 'Checking downgrade script behavior on empty tables.',
+      kind: 'R&D',
+    });
+    leoApp.answer(privQ.id, 'Verified on staging snapshot.');
+
+    // Switch to non-member @mira and reload
+    leoApp.switchUser('@mira');
+    const miraBlocked = await forum(storage);
+    assert.ok(!miraBlocked.view().channels.some(c => c.id === privChannel.id), 'Non-member must not see private channel');
+    assert.ok(!miraBlocked.view().threads.some(t => t.id === privQ.id), 'Non-member must not see private thread');
+    assert.throws(() => miraBlocked.ask(privChannel.id, { title: 'Sneak in?', body: 'Nope', kind: 'Starter' }));
+    assert.throws(() => miraBlocked.answer(privQ.id, 'Unauthorized answer'));
+
+    // Invite @mira as @leo, then switch to @mira and reload
+    miraBlocked.switchUser('@leo');
+    const leoInvite = await forum(storage);
+    leoInvite.invite(privChannel.id, '@mira');
+    leoInvite.switchUser('@mira');
+
+    const miraMember = await forum(storage);
+    const visiblePriv = miraMember.view().threads.find(t => t.id === privQ.id);
+    assert.ok(visiblePriv, 'Invited member must see private question after reload');
+    assert.equal(visiblePriv.replies.length, 1);
+
+    const miraQ = miraMember.ask(privChannel.id, {
+      title: 'Should we snapshot before step 2?',
+      body: 'Takes 40 seconds on replica.',
+      kind: 'Starter',
+    });
+    miraMember.answer(privQ.id, 'Confirmed rollback leaves indexes intact.');
+
+    // Reload as @leo and verify both @mira's question and answer persisted
+    miraMember.switchUser('@leo');
+    const finalReload = (await forum(storage)).view();
+    const finalPrivQ = finalReload.threads.find(t => t.id === privQ.id);
+    assert.equal(finalPrivQ.replies.length, 2);
+    assert.equal(finalPrivQ.replies[1].author, '@mira');
+    assert.ok(finalReload.threads.some(t => t.id === miraQ.id), 'Invited member question must survive reload');
+  });
+});

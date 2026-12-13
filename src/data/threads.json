@@ -62,7 +62,7 @@
     {
       "id": "arch-critique",
       "name": "arch-critique",
-      "topic": "Review system diagrams and pin critiques to individual nodes.",
+      "topic": "Review system architectures, threat models and trade-offs.",
       "visibility": "public",
       "members": [],
       "project": true

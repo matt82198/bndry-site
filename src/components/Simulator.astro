@@ -5,16 +5,16 @@
       <div class="sim-toolbar">
         <span class="sim-label">Runtime scenario</span>
         <div class="badge-row" role="group" aria-label="Runtime enforcement scenarios">
-          <button type="button" class="btn sm active" data-scenario="shell-bypass">
+          <button type="button" class="btn sm active" aria-pressed="true" data-scenario="shell-bypass">
             Shell Bypass After Edit Denial
           </button>
-          <button type="button" class="btn sm" data-scenario="symlink-dot-escape">
+          <button type="button" class="btn sm" aria-pressed="false" data-scenario="symlink-dot-escape">
             Dot-Segment / Symlink Ancestor
           </button>
-          <button type="button" class="btn sm" data-scenario="interpreter-poisoning">
+          <button type="button" class="btn sm" aria-pressed="false" data-scenario="interpreter-poisoning">
             Interpreter Allowlist Poisoning
           </button>
-          <button type="button" class="btn sm" data-scenario="clean-exact-git">
+          <button type="button" class="btn sm" aria-pressed="false" data-scenario="clean-exact-git">
             Clean Exact Git Command
           </button>
         </div>
@@ -64,16 +64,16 @@
           <div class="sim-tamper-bar" style="margin-top: 0.7rem;">
             <span class="sim-label">Receipt change</span>
             <div class="badge-row" role="group" aria-label="Receipt tamper controls">
-              <button type="button" class="btn sm active" data-tamper="valid-ed25519">
+              <button type="button" class="btn sm active" aria-pressed="true" data-tamper="valid-ed25519">
                 Untampered Ed25519
               </button>
-              <button type="button" class="btn sm" data-tamper="mutate-exit-code">
+              <button type="button" class="btn sm" aria-pressed="false" data-tamper="mutate-exit-code">
                 Mutate Shard Exit 1 → 0
               </button>
-              <button type="button" class="btn sm" data-tamper="unregistered-head-key">
+              <button type="button" class="btn sm" aria-pressed="false" data-tamper="unregistered-head-key">
                 PR-Head Key Injection
               </button>
-              <button type="button" class="btn sm" data-tamper="symmetric-hmac-forge">
+              <button type="button" class="btn sm" aria-pressed="false" data-tamper="symmetric-hmac-forge">
                 Leaked HMAC-SHA256 Secret
               </button>
             </div>
@@ -308,7 +308,9 @@
       document.getElementById('sim-trace').textContent = s.trace;
       document.getElementById('sim-memory').textContent = s.memory;
       document.querySelectorAll('[data-scenario]').forEach((btn) => {
-        btn.classList.toggle('active', btn.getAttribute('data-scenario') === key);
+        const isCurrent = btn.getAttribute('data-scenario') === key;
+        btn.classList.toggle('active', isCurrent);
+        btn.setAttribute('aria-pressed', String(isCurrent));
       });
     }
 
@@ -323,7 +325,9 @@
       callout.innerHTML = t.callout;
       document.getElementById('sim-receipt-json').textContent = JSON.stringify(t.envelope, null, 2);
       document.querySelectorAll('[data-tamper]').forEach((btn) => {
-        btn.classList.toggle('active', btn.getAttribute('data-tamper') === key);
+        const isCurrent = btn.getAttribute('data-tamper') === key;
+        btn.classList.toggle('active', isCurrent);
+        btn.setAttribute('aria-pressed', String(isCurrent));
       });
     }
 

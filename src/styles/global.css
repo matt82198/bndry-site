@@ -4,7 +4,7 @@
   --bg-panel: #edf0f3;
   --bg-code: #f4f6f8;
   --border: #d5dbe0;
-  --border-bright: #afb9c3;
+  --border-bright: #74828f;
   --text: #18212b;
   --text-muted: #465360;
   --text-dim: #606c78;
@@ -45,7 +45,7 @@ textarea, input:not([type=checkbox]), select {
 }
 textarea { resize: vertical; }
 :focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
-::placeholder { color: var(--text-dim); }
+::placeholder { color: var(--text-dim); opacity: 1; }
 [hidden] { display: none !important; }
 
 .site-header { border-bottom: 1px solid var(--border); background: var(--surface); }

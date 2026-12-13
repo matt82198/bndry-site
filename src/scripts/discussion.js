@@ -62,9 +62,7 @@ export function answers(replies) {
   if (!replies.length) return '<p class="empty">No answers here yet.</p>';
   return replies.map(r => `
     <article data-reply-id="${esc(r.id)}">
-      <div class="subline">${byline(r)}
-        ${r.pinNodeId ? `<button data-jump-node="${esc(r.pinNodeId)}">${esc(r.pinLabel)}</button>` : ''}
-      </div>
+      <div class="subline">${byline(r)}</div>
       <p>${esc(r.body)}</p>
       ${r.code ? `<details><summary>View code</summary><pre><code>${esc(r.code)}</code></pre></details>` : ''}
     </article>`).join('');
