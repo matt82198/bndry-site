@@ -1,0 +1,299 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import catalog from '../data/catalog.json';
+
+const packages = catalog.packages;
+---
+
+<BaseLayout
+  title="Guardrail & Plugin Hub Registry"
+  description="Filterable registry of zero-dependency, air-gapped coding-agent guardrails, JIT policy plugins, and local cryptographic trust primitives."
+  activePath="/hub"
+>
+  <section>
+    <div class="eyebrow">bndry.dev Registry · Schema v{catalog.schemaVersion}</div>
+    <h1>Guardrail &amp; Local Trust Registry</h1>
+    <p class="lead">
+      Every package in the hub ships with <strong>zero external runtime dependencies</strong>,
+      <code>network.hosts: []</code> air-gapped defaults, executable test proofs, and backwards-compatible
+      <code>{catalog.marketplaceAlias}</code> install aliases.
+    </p>
+
+    <div class="panel hub-controls">
+      <div class="hub-search-wrap">
+        <label for="hub-search" class="sr-only">Search packages or capabilities</label>
+        <input
+          id="hub-search"
+          type="search"
+          placeholder="Filter by package, capability, citation (e.g. ed25519, realpath, mbt:v2)..."
+          autocomplete="off"
+        />
+      </div>
+      <div class="badge-row" role="group" aria-label="Filter by enforcement plane">
+        <button type="button" class="btn sm active" data-filter-plane="all">All ({packages.length})</button>
+        <button type="button" class="btn sm" data-filter-plane="plane-1">Plane 1: JIT Policy</button>
+        <button type="button" class="btn sm" data-filter-plane="plane-2">Plane 2: Stateful Enforcement</button>
+        <button type="button" class="btn sm" data-filter-plane="plane-3">Plane 3: Cryptographic Trust</button>
+      </div>
+      <div id="hub-count" class="mono-dim" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim);">
+        Showing {packages.length} of {packages.length} verified packages
+      </div>
+    </div>
+
+    <div class="grid-2" id="hub-grid" style="margin-top: 1.25rem;">
+      {packages.map((pkg) => (
+        <article
+          class="panel pkg-card"
+          data-pkg-id={pkg.id}
+          data-plane={pkg.plane}
+          data-search={`${pkg.name} ${pkg.legacyAlias} ${pkg.summary} ${pkg.capabilities.join(' ')} ${pkg.citation}`.toLowerCase()}
+        >
+          <div class="pkg-top">
+            <div>
+              <h2 class="pkg-title">{pkg.name}</h2>
+              <div class="pkg-alias">alias: <code>{pkg.legacyAlias}</code></div>
+            </div>
+            <span class={`pill ${pkg.plane === 'plane-2' ? 'amber' : pkg.plane === 'plane-1' ? 'cyan' : 'emerald'}`}>
+              v{pkg.version}
+            </span>
+          </div>
+
+          <div class="badge-row" style="margin: 0.75rem 0;">
+            <span class="pill">{pkg.planeLabel}</span>
+            <span class="pill emerald">0 deps</span>
+            <span class="pill emerald">network.hosts: []</span>
+            {pkg.isRuntimeHook ? (
+              <span class="pill cyan">{pkg.latencyMs} ms hook</span>
+            ) : (
+              <span class="pill">{pkg.license}</span>
+            )}
+            <span class="pill">{pkg.testsLabel}</span>
+          </div>
+
+          <p class="pkg-summary">{pkg.summary}</p>
+
+          <div class="pkg-meta">
+            <span><strong>Footprint:</strong> {pkg.footprint}</span>
+            <span><strong>Citation:</strong> <code>{pkg.citation}</code></span>
+          </div>
+
+          <div class="badge-row" style="margin: 0.75rem 0;">
+            {pkg.capabilities.map((cap) => (
+              <span class="cap-chip">{cap}</span>
+            ))}
+          </div>
+
+          <div class="cmd-stack">
+            <div class="cmd-row">
+              <code>{pkg.installCommand}</code>
+              <button type="button" class="btn sm" data-copy={pkg.installCommand}>Copy install</button>
+            </div>
+            <div class="cmd-row">
+              <code>{pkg.testCommand}</code>
+              <button type="button" class="btn sm" data-copy={pkg.testCommand}>Copy test</button>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <!-- Rule-Pack Contribution & CI Budget Contract -->
+  <section class="section" id="contribute">
+    <div class="eyebrow">Code-Anchored Community Contract</div>
+    <h2>Rule-Pack Submission &amp; Performance Budget Gate</h2>
+    <p class="lead">
+      Community submissions are strictly anchored to runnable code and adversarial mutation fixtures —
+      no prose-only guidelines or philosophical threads.
+    </p>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Mandatory CI Gates for Every Hub PR</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Gate</th>
+                <th>Hard Requirement</th>
+                <th>Verification Command</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Manifest &amp; Hooks</strong></td>
+                <td>Valid schema, gating hooks declare <code>.catch(...)</code> fail-closed handler</td>
+                <td><code>claude plugin validate plugins/&lt;name&gt;</code></td>
+              </tr>
+              <tr>
+                <td><strong>Anti-Vacuity Proof</strong></td>
+                <td>Failing test reproduced before fix (RED) and green after fix</td>
+                <td><code>claude plugin test plugins/&lt;name&gt;</code></td>
+              </tr>
+              <tr>
+                <td><strong>Latency Budget</strong></td>
+                <td><code>&lt; 5 ms</code> per <code>tool.describe</code> / <code>tool.check</code> / <code>tool.call</code></td>
+                <td>Timed harness assertion</td>
+              </tr>
+              <tr>
+                <td><strong>Air-Gap &amp; Privacy</strong></td>
+                <td><code>network.hosts: []</code>, zero runtime deps, zero personal paths</td>
+                <td><code>secret_scan.py --staged</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Minimal Rule-Pack Fixture Template</h3>
+        <pre><code>{`// Every submitted guardrail PR must include a reproducible
+// tool-call payload that fails before the rule and asks/blocks after:
+{
+  "plugin": "@bndry/<your-rule-pack>",
+  "reproducer": {
+    "tool": "PowerShell",
+    "args": { "command": "Clear-Content .env.production" }
+  },
+  "expected_before_rule": "pass (bypass)",
+  "expected_after_rule": "decision: ask (fail-closed, < 5ms)"
+}`}</code></pre>
+        <div class="callout amber">
+          <strong>Friction vs. Safety Rule:</strong> Any plugin exceeding the <code>5 ms</code> runtime hook ceiling
+          or adding external npm/pip dependencies is rejected automatically so developers never feel tempted to disable gates.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+    .hub-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    #hub-search {
+      width: 100%;
+      background: var(--bg-code);
+      color: var(--text);
+      border: 1px solid var(--border-bright);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+    }
+    #hub-search:focus {
+      outline: 2px solid var(--cyan);
+      outline-offset: 1px;
+    }
+    .pkg-card {
+      display: flex;
+      flex-direction: column;
+    }
+    .pkg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .pkg-title {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .pkg-alias {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 0.2rem;
+    }
+    .pkg-summary {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin: 0 0 0.75rem;
+      flex: 1;
+    }
+    .pkg-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      padding-top: 0.65rem;
+    }
+    .cap-chip {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 4px;
+      padding: 0.1rem 0.42rem;
+    }
+    .cmd-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      margin-top: 0.4rem;
+    }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.6rem;
+      font-size: 0.76rem;
+    }
+    .cmd-row code {
+      background: none;
+      border: none;
+      padding: 0;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+  </style>
+
+  <script is:inline>
+    let activePlane = 'all';
+    const searchEl = document.getElementById('hub-search');
+    const countEl = document.getElementById('hub-count');
+    const cards = Array.from(document.querySelectorAll('[data-pkg-id]'));
+
+    function applyFilter() {
+      const q = (searchEl?.value || '').trim().toLowerCase();
+      let visible = 0;
+      for (const card of cards) {
+        const planeMatch = activePlane === 'all' || card.getAttribute('data-plane') === activePlane;
+        const textMatch = !q || (card.getAttribute('data-search') || '').includes(q);
+        const show = planeMatch && textMatch;
+        card.style.display = show ? '' : 'none';
+        if (show) visible += 1;
+      }
+      if (countEl) {
+        countEl.textContent = `Showing ${visible} of ${cards.length} verified packages`;
+      }
+    }
+
+    document.querySelectorAll('[data-filter-plane]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activePlane = btn.getAttribute('data-filter-plane') || 'all';
+        document.querySelectorAll('[data-filter-plane]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        applyFilter();
+      });
+    });
+
+    searchEl?.addEventListener('input', applyFilter);
+  </script>
+</BaseLayout>

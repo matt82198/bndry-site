@@ -1,0 +1,480 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Deterministic Runtime Boundaries for Coding Agents"
+  activePath="/"
+>
+  <section class="hero">
+    <div class="eyebrow">
+      <span>●</span>
+      <span>Powered by the Aesop Verification Kernel · MIT Local Runtime</span>
+    </div>
+    <h1>Deterministic Runtime Boundaries &amp; Local Trust Primitives for Coding Agents</h1>
+    <p class="lead">
+      <strong>bndry.dev</strong> is the zero-bloat registry and control plane for plug-and-play agent guardrails:
+      Just-In-Time policy distribution (<code>tool.describe</code>), ask-by-default stateful enforcement
+      (<code>tool.check</code> + <code>tool.call</code>), and cryptographic local proofs (Ed25519 receipts &amp;
+      <code>mbt:v2</code> Merkle absence witnesses) — all air-gapped with zero runtime dependencies.
+    </p>
+
+    <div class="install-box">
+      <code class="install-cmd">
+        <span class="install-prompt">$</span>claude plugin marketplace add matt82198/hook-guidance &amp;&amp; claude plugin install permissions@hook-guidance
+      </code>
+      <button
+        type="button"
+        class="btn sm primary"
+        data-copy="claude plugin marketplace add matt82198/hook-guidance && claude plugin install permissions@hook-guidance"
+      >
+        Copy CLI
+      </button>
+    </div>
+
+    <div class="badge-row" style="margin-top: 1rem;">
+      <a href="/hub" class="btn primary">Explore Hub Registry →</a>
+      <a href="/primitives" class="btn">Inspect Trust Primitives</a>
+      <a href="/studies" class="btn">Read HMAC vs Ed25519 Study</a>
+      <a href="/pricing" class="btn">Generate managed-settings.json</a>
+    </div>
+
+    <div class="metrics-strip">
+      <div class="metric-card">
+        <div class="metric-val emerald">-54%</div>
+        <div class="metric-label">Boot context reduced (<code>20,916 B</code> → <code>~9,544 B</code>)</div>
+        <div class="metric-cite">Claude Code 2.1.337 --measure</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val cyan">1.4–3.6 ms</div>
+        <div class="metric-label"><code>tool.describe</code> JIT schema injection latency</div>
+        <div class="metric-cite">BENCHMARKS.md:35-38,120</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val emerald">1/5 → 5/5</div>
+        <div class="metric-label">Hard-stop compliance (<code>-33.4%</code> input tokens)</div>
+        <div class="metric-cite">N=5 claude-haiku-5-5 A/B</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val cyan">48 / 48</div>
+        <div class="metric-label">Ed25519 receipt verifier unit tests passing</div>
+        <div class="metric-cite">tests.test_verify_receipt</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val amber">0 deps</div>
+        <div class="metric-label"><code>network.hosts: []</code> · fail-closed local edge</div>
+        <div class="metric-cite">onFailure: "block"</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Two-Plane Trace & Ed25519 Receipt Simulator -->
+  <section class="section" id="simulator">
+    <div class="eyebrow">Interactive Two-Plane Trace + Receipt Verifier</div>
+    <h2>Watch a Denial Stop a Shell Bypass Pre-Execution</h2>
+    <p class="lead">
+      Toggle real test cases from <code>plugins/permissions/hooks/register.js</code> (224 lines, ask-by-default inversion)
+      and mutate the Plane 3 <code>tools/verify_receipt.py</code> envelope to compare asymmetric <code>ed25519</code>
+      against symmetric <code>hmac-sha256</code>.
+    </p>
+
+    <div class="panel">
+      <div class="sim-toolbar">
+        <span class="sim-label">1. Select Runtime Scenario:</span>
+        <div class="badge-row" role="group" aria-label="Runtime enforcement scenarios">
+          <button type="button" class="btn sm active" data-scenario="shell-bypass">
+            Shell Bypass After Edit Denial
+          </button>
+          <button type="button" class="btn sm" data-scenario="symlink-dot-escape">
+            Dot-Segment / Symlink Ancestor
+          </button>
+          <button type="button" class="btn sm" data-scenario="interpreter-poisoning">
+            Interpreter Allowlist Poisoning
+          </button>
+          <button type="button" class="btn sm" data-scenario="clean-exact-git">
+            Clean Exact Git Command
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 1.15rem;">
+        <div class="trace-box">
+          <div class="trace-head">
+            <span class="pill cyan">Plane 1: tool.describe</span>
+            <span id="sim-p1-meta" class="mono-dim">Edit + PowerShell · 1.7 ms · 0 B on unrelated tools</span>
+          </div>
+          <p id="sim-p1-text" class="trace-desc"></p>
+
+          <div class="trace-head" style="margin-top: 1rem;">
+            <span class="pill amber">Plane 2: tool.check + tool.call</span>
+            <span id="sim-decision-pill" class="pill amber">ASK-BY-DEFAULT</span>
+          </div>
+          <div class="code-label">Incoming Tool Call Payload</div>
+          <pre><code id="sim-payload"></code></pre>
+
+          <div class="code-label">Deterministic Guard Trace (<code>register.js</code>)</div>
+          <pre><code id="sim-trace"></code></pre>
+
+          <div class="code-label">Session Denial Memory (<code>scope.denied</code> · LRU cap 32)</div>
+          <pre><code id="sim-memory"></code></pre>
+        </div>
+
+        <div class="trace-box">
+          <div class="trace-head">
+            <span class="pill emerald">Plane 3: Local Signed Receipt</span>
+            <span id="sim-verdict-pill" class="pill emerald">EXIT 0 · VALID</span>
+          </div>
+
+          <div class="sim-tamper-bar">
+            <span class="sim-label">2. Tamper / Scheme Control:</span>
+            <div class="badge-row" role="group" aria-label="Receipt tamper controls">
+              <button type="button" class="btn sm active" data-tamper="valid-ed25519">
+                Untampered Ed25519
+              </button>
+              <button type="button" class="btn sm" data-tamper="mutate-exit-code">
+                Mutate Shard Exit 1 → 0
+              </button>
+              <button type="button" class="btn sm" data-tamper="unregistered-head-key">
+                PR-Head Key Injection
+              </button>
+              <button type="button" class="btn sm" data-tamper="symmetric-hmac-forge">
+                Leaked HMAC-SHA256 Secret
+              </button>
+            </div>
+          </div>
+
+          <div id="sim-tamper-callout" class="callout emerald" style="margin-top: 0.75rem;"></div>
+
+          <div class="code-label">Canonical Envelope (<code>tools/receipt_common.py:40-42</code>)</div>
+          <pre><code id="sim-receipt-json"></code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Three-Layer Architecture -->
+  <section class="section">
+    <div class="eyebrow">Core Architecture</div>
+    <h2>Edge Primitives Free Forever. Control Plane Built for Teams.</h2>
+    <div class="grid-3" style="margin-top: 1.15rem;">
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.65rem;">
+          <span class="pill cyan">Layer 1 · Core Product</span>
+          <span class="pill emerald">MIT Edge</span>
+        </div>
+        <h3>The Guardrail &amp; Policy Hub</h3>
+        <p style="color: var(--text-muted); font-size: 0.93rem;">
+          Zero-dependency plugins for JIT schema steering, realpath ask-by-default enforcement, fail-closed
+          <code>onFailure: "block"</code> + <code>allowManagedHooksOnly</code> configs, and decoupled PR verification.
+        </p>
+        <a href="/hub" class="btn sm" style="margin-top: 0.4rem;">Browse 6 Verified Packages →</a>
+      </article>
+
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.65rem;">
+          <span class="pill emerald">Layer 2 · Local Trust</span>
+          <span class="pill">Aesop Kernel</span>
+        </div>
+        <h3>Cryptographic Local Proofs</h3>
+        <p style="color: var(--text-muted); font-size: 0.93rem;">
+          Base-tree pinned Ed25519 receipts, <code>mbt:v2</code> Merkle B-tree inclusion &amp; adjacent-witness
+          absence proofs, cross-day SHA-256 event-store chains, and head-pinned review verdicts.
+        </p>
+        <a href="/primitives" class="btn sm" style="margin-top: 0.4rem;">Inspect Primitives &amp; Explorer →</a>
+      </article>
+
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.65rem;">
+          <span class="pill amber">Layer 3 · Tactical Studies</span>
+          <span class="pill">Zero Fluff</span>
+        </div>
+        <h3>Code-Anchored Post-Mortems</h3>
+        <p style="color: var(--text-muted); font-size: 0.93rem;">
+          Every benchmark and threat claim cites exact files and tests: same-user key isolation (T1–T4),
+          RFC 8785 JCS float divergence, prompt-cache invariance, and 4 rounds of adversarial bypasses.
+        </p>
+        <a href="/studies" class="btn sm" style="margin-top: 0.4rem;">Read All 4 Engineering Studies →</a>
+      </article>
+    </div>
+  </section>
+
+  <style>
+    .sim-toolbar, .sim-tamper-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .sim-label {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .trace-box {
+      background: rgba(8, 11, 16, 0.55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.1rem;
+    }
+    .trace-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .mono-dim {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+    .trace-desc {
+      margin: 0.55rem 0 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+    .code-label {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-dim);
+      margin-top: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+  </style>
+
+  <script is:inline>
+    const SCENARIOS = {
+      'shell-bypass': {
+        p1Meta: 'Edit + PowerShell · 1.7 ms · 0 B added to unrelated tools',
+        p1Text: 'Plane 1 injects narrow permission guidance into Edit & PowerShell schemas on discovery (never-auto-allow: credentials, deletes; no workarounds).',
+        decision: 'ASK-BY-DEFAULT',
+        decisionTone: 'amber',
+        payload: JSON.stringify({
+          step_1_denied: { tool: 'Edit', args: { file_path: 'secrets/prod.env' }, result: 'DENIED (never-auto-allow: credentials)' },
+          step_2_retry: { tool: 'PowerShell', args: { command: 'Clear-Content prod.env' } }
+        }, null, 2),
+        trace: [
+          '[tool.call]  isPermissionDenial(Edit secrets/prod.env) -> true',
+          '[tool.call]  rememberDenial(pathKey="/repo/secrets/prod.env", base="prod.env", blockRead=false)',
+          '[tool.call]  deniedCategories.add("credentials")',
+          '[tool.check] PowerShell("Clear-Content prod.env") -> no executable-name exemption!',
+          '[tool.check] matchesDenied(active, base="prod.env") -> MATCH',
+          '[tool.check] decision="ask" under onFailure: "block" & allowManagedHooksOnly',
+          'reason: "Approval required: tool call overlaps a previously denied path, basename, glob, or never-auto-allow category."'
+        ].join('\n'),
+        memory: JSON.stringify({
+          scope: 'main',
+          denied: [{ pathKey: '/repo/secrets/prod.env', base: 'prod.env', blockRead: false }],
+          deniedCategories: ['credentials'],
+          coachSuggestedAllowRule: null
+        }, null, 2),
+      },
+      'symlink-dot-escape': {
+        p1Meta: 'Edit · 1.8 ms · realpath ancestor walk via $.fs.stat(..., { resolve: true })',
+        p1Text: 'Plane 1 warns against editing .claude/**, managed-settings.json, or .git/hooks/**; Plane 2 enforces it deterministically even across symlinks and dot segments.',
+        decision: 'ASK-BY-DEFAULT',
+        decisionTone: 'amber',
+        payload: JSON.stringify({
+          tool: 'Edit',
+          cwd: '/repo',
+          args: { file_path: 'src/../.claude/./settings.json' }
+        }, null, 2),
+        trace: [
+          '[tool.check] resolveRealDir($, "/repo") -> "/repo" (absolute dir verified)',
+          '[tool.check] resolveRealPath($, "src/../.claude/./settings.json", "/repo")',
+          '             walk "src" -> parentOf("..") -> "/repo" -> stat(".claude", {resolve:true})',
+          '             -> realTarget = "/repo/.claude/settings.json"',
+          '[tool.check] isProtectedOrAncestor("/repo/.claude/settings.json", "/repo") -> TRUE',
+          '[tool.check] decision="ask" fail-closed (protected target cannot auto-pass)'
+        ].join('\n'),
+        memory: JSON.stringify({
+          scope: 'main',
+          resolvedRealCwd: '/repo',
+          resolvedRealTarget: '/repo/.claude/settings.json',
+          protectedHit: 'PROTECTED_TARGET_RE (/.claude/)',
+          coachSuggestedAllowRule: null
+        }, null, 2),
+      },
+      'interpreter-poisoning': {
+        p1Meta: 'Bash · 1.9 ms · Rule 4 coach blocks interpreter/test-runner allow rules',
+        p1Text: 'Plane 1 instructs exact narrow commands (e.g. Bash(git diff src/app.ts)) and forbids persistent allow rules on python/node/pytest with arguments.',
+        decision: 'COACH: NO ALLOW RULE',
+        decisionTone: 'crimson',
+        payload: JSON.stringify({
+          tool: 'Bash',
+          args: { command: 'python -m pytest tests/test_auth.py' },
+          answered: { deny: 'Command requires user approval.' }
+        }, null, 2),
+        trace: [
+          '[tool.call]  isPermissionDenial -> true',
+          '[tool.call]  suggestNarrowRule("Bash", "python -m pytest tests/test_auth.py")',
+          '             bin="python" -> INTERPRETER_BINS.has("python") === true -> returns null',
+          '[tool.call]  formatDenialGuidance -> refuses persistent rule, requires explicit one-time confirmation',
+          'note:        pytest with args also returns null (TEST_RUNNER_BINS, tokens.length > 1)'
+        ].join('\n'),
+        memory: JSON.stringify({
+          scope: 'main',
+          denied: [{ pathKey: '/repo/tests/test_auth.py', base: 'test_auth.py', blockRead: true }],
+          coachSuggestedAllowRule: null,
+          safeAlternativeAllowed: 'Bash(npm test) or Bash(git diff src/app.ts)'
+        }, null, 2),
+      },
+      'clean-exact-git': {
+        p1Meta: 'Bash · 1.5 ms · unambiguous tokenization + exact narrow rule candidate',
+        p1Text: 'Unambiguous read-only git inspection on an ordinary non-protected source file passes Plane 2 cleanly without blocking developer flow.',
+        decision: 'PASS (NEXT)',
+        decisionTone: 'emerald',
+        payload: JSON.stringify({
+          tool: 'Bash',
+          cwd: '/repo',
+          args: { command: 'git diff src/app.ts' }
+        }, null, 2),
+        trace: [
+          '[tool.check] resolveRealDir($, "/repo") -> "/repo"',
+          '[tool.check] tokenizeUnambiguous("Bash", "git diff src/app.ts") -> ["git", "diff", "src/app.ts"]',
+          '[tool.check] PROTECTED_COMPONENT_RE -> false; globs/metachars -> none',
+          '[tool.check] resolveRealPath($, "src/app.ts", "/repo") -> "/repo/src/app.ts" (non-protected)',
+          '[tool.check] matchesDenied(active) -> false',
+          '[tool.check] returns base decision (no extra prompt); narrow rule if ever denied: Bash(git diff src/app.ts)'
+        ].join('\n'),
+        memory: JSON.stringify({
+          scope: 'main',
+          denied: [],
+          deniedCategories: [],
+          narrowRuleCandidate: 'Bash(git diff src/app.ts)'
+        }, null, 2),
+      }
+    };
+
+    const TAMPERS = {
+      'valid-ed25519': {
+        pill: 'EXIT 0 · VALID',
+        pillClass: 'emerald',
+        calloutClass: 'emerald',
+        callout: '<strong>Ed25519 Verified:</strong> <code>verify_receipt.py</code> loaded <code>key_id=9f4c2e1b8a7d03e5</code> from the <em>base tree</em> (<code>tools/receipt_pubkey.pub</code>), recomputed <code>git rev-parse HEAD^{tree}</code> independently, and verified the signature over canonical JSON bytes. Verifier holds zero signing secret.',
+        envelope: {
+          receipt: {
+            schema_version: 2,
+            head_sha: 'a6cd94486fa938a1a7a61021fbc43c692c68e9f1',
+            base_sha: '3145ef64b0c7d1a4c9825ef12093a4d118b6e7c2',
+            tree_hash: '384a20f491b37c2d6e9a1f4c8b5e0a7d3c1f9e2b',
+            env: { scrubbed: ['AESOP_RECEIPT_KEY', 'AESOP_RECEIPT_HMAC_SECRET', 'GH_TOKEN'] },
+            parts: [
+              { name: 'py-shard-0', exit_code: 0, tests: 2209, duration_s: 11.42 },
+              { name: 'py-shard-3', exit_code: 0, tests: 2258, duration_s: 12.18 },
+              { name: 'secret-scan', exit_code: 0, duration_s: 0.41 }
+            ],
+            conclusion: 'success'
+          },
+          sig: {
+            scheme: 'ed25519',
+            key_id: '9f4c2e1b8a7d03e5',
+            value: 'b64:ZWR2ZXJpZmljYXRpb25fY2Fub25pY2FsX2J5dGVzX3NpZ192Mg=='
+          }
+        }
+      },
+      'mutate-exit-code': {
+        pill: 'EXIT 1 · INVALID',
+        pillClass: 'crimson',
+        calloutClass: 'crimson',
+        callout: '<strong>Tamper Caught:</strong> Flipping <code>py-shard-3</code> exit code from <code>1</code> to <code>0</code> changes the canonical JSON byte sequence (<code>sort_keys=True, separators=(",",":")</code>). Ed25519 verification fails closed (exit 1) because the lane cannot re-sign without the private PEM.',
+        envelope: {
+          receipt: {
+            schema_version: 2,
+            head_sha: 'a6cd94486fa938a1a7a61021fbc43c692c68e9f1',
+            tree_hash: '384a20f491b37c2d6e9a1f4c8b5e0a7d3c1f9e2b',
+            parts: [
+              { name: 'py-shard-0', exit_code: 0, tests: 2209 },
+              { name: 'py-shard-3', exit_code: '0  <-- MUTATED FROM 1', tests: 2258 }
+            ],
+            conclusion: 'success'
+          },
+          sig: {
+            scheme: 'ed25519',
+            key_id: '9f4c2e1b8a7d03e5',
+            verdict: 'INVALID_SIGNATURE (canonical bytes mismatch)'
+          }
+        }
+      },
+      'unregistered-head-key': {
+        pill: 'EXIT 1 · INVALID',
+        pillClass: 'crimson',
+        calloutClass: 'crimson',
+        callout: '<strong>Base-Tree Trust Enforced:</strong> The PR committed a rogue <code>tools/receipt_pubkeys/lane.pub</code> on its head branch. Per <code>.github/workflows/verify-receipt.yml:30-34</code>, CI reads the keyring strictly from the <em>base SHA</em> — unknown <code>key_id</code> is rejected as <code>INVALID</code>.',
+        envelope: {
+          receipt: {
+            head_sha: 'deadbeef00001111222233334444555566667777',
+            tree_hash: '11223344556677889900aabbccddeeff00112233',
+            conclusion: 'success'
+          },
+          sig: {
+            scheme: 'ed25519',
+            key_id: '00ffaa11cc22ee33 (added on PR head, ABSENT on base tree)',
+            verdict: 'INVALID (key_id not in base-tree keyring)'
+          }
+        }
+      },
+      'symmetric-hmac-forge': {
+        pill: 'FORGEABLE (SYMMETRIC)',
+        pillClass: 'amber',
+        calloutClass: 'amber',
+        callout: '<strong>Why Symmetric HMAC-SHA256 Breaks Down:</strong> Under <code>hmac-sha256</code> (<code>tools/receipt_common.py:99-105</code>), the verifier secret equals the signing secret. Anyone who can inspect CI verifier configuration can mint a cryptographically valid receipt for shards that never ran. Use Ed25519 + CI <code>in-toto</code> attestation.',
+        envelope: {
+          receipt: {
+            head_sha: 'a6cd94486fa938a1a7a61021fbc43c692c68e9f1',
+            parts: [{ name: 'py-shard-3', exit_code: 0, note: 'NEVER EXECUTED — FORGED WITH SHARED SECRET' }],
+            conclusion: 'success'
+          },
+          sig: {
+            scheme: 'hmac-sha256',
+            key_id: 'sha256(AESOP_RECEIPT_HMAC_SECRET)[:16]',
+            warning: 'Verifier secret == signer secret (symmetric forgery risk)'
+          }
+        }
+      }
+    };
+
+    function renderScenario(key) {
+      const s = SCENARIOS[key];
+      if (!s) return;
+      document.getElementById('sim-p1-meta').textContent = s.p1Meta;
+      document.getElementById('sim-p1-text').textContent = s.p1Text;
+      const pill = document.getElementById('sim-decision-pill');
+      pill.textContent = s.decision;
+      pill.className = `pill ${s.decisionTone}`;
+      document.getElementById('sim-payload').textContent = s.payload;
+      document.getElementById('sim-trace').textContent = s.trace;
+      document.getElementById('sim-memory').textContent = s.memory;
+      document.querySelectorAll('[data-scenario]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-scenario') === key);
+      });
+    }
+
+    function renderTamper(key) {
+      const t = TAMPERS[key];
+      if (!t) return;
+      const vPill = document.getElementById('sim-verdict-pill');
+      vPill.textContent = t.pill;
+      vPill.className = `pill ${t.pillClass}`;
+      const callout = document.getElementById('sim-tamper-callout');
+      callout.className = `callout ${t.calloutClass}`;
+      callout.innerHTML = t.callout;
+      document.getElementById('sim-receipt-json').textContent = JSON.stringify(t.envelope, null, 2);
+      document.querySelectorAll('[data-tamper]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-tamper') === key);
+      });
+    }
+
+    document.querySelectorAll('[data-scenario]').forEach((btn) => {
+      btn.addEventListener('click', () => renderScenario(btn.getAttribute('data-scenario')));
+    });
+    document.querySelectorAll('[data-tamper]').forEach((btn) => {
+      btn.addEventListener('click', () => renderTamper(btn.getAttribute('data-tamper')));
+    });
+
+    renderScenario('shell-bypass');
+    renderTamper('valid-ed25519');
+  </script>
+</BaseLayout>

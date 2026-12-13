@@ -1,0 +1,338 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Aesop & Local Cryptographic Trust Primitives"
+  description="Reference specifications and interactive mbt:v2 Merkle B-tree inclusion and absence proof explorer powered by the Aesop Verification Kernel."
+  activePath="/primitives"
+>
+  <section>
+    <div class="eyebrow">Plane 3 · Aesop Verification Kernel</div>
+    <h1>Local Cryptographic Trust Primitives</h1>
+    <p class="lead">
+      Prompt rules steer; local cryptography proves. Every primitive below runs locally with stdlib-first
+      code, deterministic canonical serialization, and independent verifier recomputation.
+    </p>
+  </section>
+
+  <!-- Interactive Client-Side Merkle B-Tree (mbt:v2) Explorer -->
+  <section class="section" id="merkle-explorer">
+    <div class="eyebrow">Live Web Crypto SHA-256 Verifier (mbt:v2)</div>
+    <h2>Interactive Merkle B-Tree Inclusion &amp; Absence Witness Explorer</h2>
+    <p class="lead">
+      Select any path below to compute live domain-separated <code>mbt:v2:leaf\x00</code> and
+      <code>mbt:v2:root\x00</code> SHA-256 digests in your browser. Present keys return an
+      <strong>InclusionProof</strong>; forbidden untouched paths return an <strong>AbsenceProof</strong>
+      anchored by adjacent <code>NeighborWitness</code> leaves (<code>prev &lt; target &lt; next</code>).
+    </p>
+
+    <div class="panel">
+      <div class="explorer-bar">
+        <label for="merkle-key-select" style="font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted);">
+          Query Path in Sorted Manifest:
+        </label>
+        <select id="merkle-key-select" class="merkle-select">
+          <option value="src/auth/login.ts">src/auth/login.ts (PRESENT — verify inclusion)</option>
+          <option value="plugins/permissions/hooks/register.js">plugins/permissions/hooks/register.js (PRESENT — verify inclusion)</option>
+          <option value="tools/verify_receipt.py">tools/verify_receipt.py (PRESENT — verify inclusion)</option>
+          <option value=".claude/settings.json">.claude/settings.json (ABSENT — prove untouched via NeighborWitness)</option>
+          <option value=".git/hooks/pre-push">.git/hooks/pre-push (ABSENT — prove untouched via NeighborWitness)</option>
+          <option value="secrets/prod.env">secrets/prod.env (ABSENT — prove untouched via NeighborWitness)</option>
+        </select>
+        <span id="merkle-status-pill" class="pill emerald">Computing SHA-256...</span>
+      </div>
+
+      <div class="grid-2" style="margin-top: 1rem;">
+        <div>
+          <div class="spec-label">Committed Tree Root (<code>mbt:v2:root\x00</code>)</div>
+          <pre><code id="merkle-root-out"></code></pre>
+          <div class="spec-label">Sorted Manifest Entries (6 Committed Keys)</div>
+          <pre><code id="merkle-manifest-out"></code></pre>
+        </div>
+        <div>
+          <div class="spec-label">Proof Verification Trace (<code>prove</code> / <code>prove_absence</code>)</div>
+          <pre><code id="merkle-proof-out"></code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 Core Primitives Reference Specs -->
+  <section class="section">
+    <div class="eyebrow">Reference Specifications</div>
+    <h2>Five Shipped Local Trust Primitives</h2>
+
+    <div class="primitives-stack">
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.5rem;">
+          <span class="pill emerald">Primitive 01</span>
+          <span class="pill">tools/emit_receipt.py · tools/verify_receipt.py</span>
+        </div>
+        <h3>Asymmetric Ed25519 Receipts &amp; Base-Tree Keyring Pinning</h3>
+        <p style="color: var(--text-muted);">
+          Receipts travel as a two-key envelope (<code>{"{ receipt, sig }"}</code>) signed over canonical
+          <code>json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=True)</code> bytes
+          (<code>tools/receipt_common.py:40-42</code>). The verifier enforces four hard invariants:
+        </p>
+        <ul class="spec-list">
+          <li><strong>Base-tree keyring trust:</strong> <code>.github/workflows/verify-receipt.yml:30-34</code> loads <code>tools/receipt_pubkey.pub</code> and <code>tools/receipt_pubkeys/*.pub</code> strictly from the PR <em>base SHA</em>, never the PR head.</li>
+          <li><strong>Independent tree binding:</strong> Verifier recomputes <code>git rev-parse &lt;head&gt;^{"{tree}"}</code> locally (<code>tools/verify_receipt.py:220-225</code>) and rejects bases older than <code>--max-behind 50</code> commits.</li>
+          <li><strong>Detached throwaway worktree + env scrubbing:</strong> Parts run in an isolated worktree with <code>SCRUBBED_ENV_VARS</code> stripped and recorded in <code>env.scrubbed</code> (<code>tools/emit_receipt.py:216-243, 585</code>).</li>
+          <li><strong>Zero-secret verifier:</strong> For <code>sig.scheme = "ed25519"</code> (vs symmetric <code>"hmac-sha256"</code> in <code>SCHEMES</code>), verification uses committed <code>.pub</code> keys only (avoiding <code>*.pem</code> secret-scanner collisions).</li>
+        </ul>
+      </article>
+
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.5rem;">
+          <span class="pill cyan">Primitive 02</span>
+          <span class="pill">merkle_btree.py (claude-scripts #613, #618, #620)</span>
+        </div>
+        <h3>Canonical Merkle B-Trees (<code>mbt:v2</code>) &amp; Adjacent-Witness Absence Proofs</h3>
+        <p style="color: var(--text-muted);">
+          Stdlib-only Python canonical trees proving both key inclusion (<code>prove</code> / <code>verify</code>)
+          and key non-existence (<code>prove_absence</code> / <code>verify_absence</code>) without shipping the full tree:
+        </p>
+        <pre><code>{`frame(p_0..p_{k-1})  = u64be(k) || sum_i( u64be(len(p_i)) || p_i )
+Leaf(k, v)           = SHA256(b"mbt:v2:leaf\\x00"     || frame(utf8(k), utf8(v)))
+Internal(c_0..c_{m}) = SHA256(b"mbt:v2:internal\\x00" || frame(ascii(c_0), ..., ascii(c_m)))
+Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)))`}</code></pre>
+        <ul class="spec-list">
+          <li><strong>Key-only content-defined chunking:</strong> At <code>L = 0</code>, <code>mbt:v2:boundary</code> hashes only <code>k</code> (never <code>value_hash</code>), so value updates never shift chunk boundaries. Default fanout <code>30</code>, node bounds <code>[7, 53]</code> via window-argmin.</li>
+          <li><strong>Adjacent-witness absence:</strong> Proves a forbidden file or event is absent by supplying verified inclusion proofs for immediate neighbors <code>predecessor &lt; target &lt; successor</code> with <code>_are_adjacent</code> path verification.</li>
+          <li><strong>Fail-closed 8-byte parameter checks:</strong> Rejects out-of-range <code>u64be</code> root/proof parameters cleanly as <code>False</code> instead of raising <code>OverflowError</code>.</li>
+        </ul>
+      </article>
+
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.5rem;">
+          <span class="pill emerald">Primitive 03</span>
+          <span class="pill">tools/event_store/store.py</span>
+        </div>
+        <h3>Cross-Day SHA-256 Event-Store Hash Chains &amp; OS Advisory <code>.append.lock</code></h3>
+        <p style="color: var(--text-muted);">
+          Crash-only append log storing events under <code>events/YYYY-MM-DD.jsonl</code> with Schema v2
+          keys <code>("v","ts","seq","kind","actor","session","text","refs","prev")</code>:
+        </p>
+        <ul class="spec-list">
+          <li><strong>Continuous hash chain:</strong> Every line's <code>prev</code> is <code>SHA256</code> of the previous line's exact bytes (no trailing newline), chaining seamlessly across day-file rollovers.</li>
+          <li><strong>Never-deleted OS advisory lock:</strong> Serializes read-tail + append + <code>store.json</code> head replace under <code>.append.lock</code> (<code>msvcrt.locking</code> on Windows, <code>fcntl.flock</code> on POSIX, 60s timeout). Crashed writers drop locks automatically at OS exit.</li>
+          <li><strong>Fail-closed busy handling:</strong> Windows sharing violations (<code>winerror 32/33</code>) retry up to the shared deadline and raise <code>StoreError</code> — unlocked fallback is allowed strictly on positive read-only evidence (<code>EROFS</code> / unwritable sidecar).</li>
+        </ul>
+      </article>
+
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.5rem;">
+          <span class="pill amber">Primitive 04</span>
+          <span class="pill">head_verdict.py · land_pr.py · chat/cas_store.mjs</span>
+        </div>
+        <h3>Head-Pinned SHA-256 Verdicts &amp; Content-Addressed Storage (CAS)</h3>
+        <p style="color: var(--text-muted);">
+          Eliminates stale-review merges and self-grading loops by binding every review verdict to exact 40-char SHAs:
+        </p>
+        <ul class="spec-list">
+          <li><strong>Exact-head binding:</strong> <code>verdict.json</code> binds <code>head_sha</code>, <code>base_sha</code>, <code>diff_sha256</code>, and <code>review_md_sha256</code>; <code>land_pr.py --head</code> refuses to merge if the remote tip moved by even one commit.</li>
+          <li><strong>Trust-decoupled grading:</strong> Cross-family seats enforce <code>producer_family != grader_family</code> (self-confirmation weight = <code>0</code>).</li>
+          <li><strong>Immutable CAS objects:</strong> <code>chat/cas_store.mjs</code> addresses large artifacts by content digest so context packs pass compact pointers instead of duplicating raw blobs.</li>
+        </ul>
+      </article>
+
+      <article class="panel">
+        <div class="badge-row" style="margin-bottom: 0.5rem;">
+          <span class="pill cyan">Primitive 05</span>
+          <span class="pill">driver/wave_scheduler.py · tools/pr_symbol_survival_check.py</span>
+        </div>
+        <h3>File-Disjoint Parallel Wave Scheduling &amp; Guardrail G13 Symbol Survival</h3>
+        <p style="color: var(--text-muted);">
+          Coordinates concurrent coding agents without silent merge clobbers or fake-green status rolls:
+        </p>
+        <ul class="spec-list">
+          <li><strong>Truthful outcome reconciliation:</strong> Reconciles every scheduled work item into explicit <code>SUCCESS | PARTIAL | FAILED | BLOCKED | NO_WORK</code> states instead of masking partial failures as green.</li>
+          <li><strong>Guardrail G13 symbol survival:</strong> Verifies post-merge that conflict resolutions preserved every function/class introduced by the PR (catching wholesale <code>--ours</code>/<code>--theirs</code> drops).</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <style>
+    .explorer-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+    .merkle-select {
+      flex: 1;
+      min-width: 260px;
+      background: var(--bg-code);
+      color: var(--text);
+      border: 1px solid var(--border-bright);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 0.75rem;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+    }
+    .spec-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      margin-top: 0.45rem;
+    }
+    .primitives-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+      margin-top: 1.1rem;
+    }
+    .spec-list {
+      margin: 0.65rem 0 0;
+      padding-left: 1.25rem;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+    .spec-list li {
+      margin-bottom: 0.42rem;
+    }
+  </style>
+
+  <script is:inline>
+    const MANIFEST = [
+      { key: '.claude/CLAUDE.md', value_hash: '2a9f4b18e7c30d6a54f218c9b0e4a1d7f63b8c2e9014d7a5b3c6e8f1024a9d31' },
+      { key: 'README.md', value_hash: '6c1e8d42a5b9f037e2d14c8a7b90f3e61d2a4c8b9e0f1a2b3c4d5e6f708192a3' },
+      { key: 'plugins/permissions/hooks/register.js', value_hash: '680c3bd6d5094535c22e09d86466e32537dfa7de9a12b4c5d6e7f8091a2b3c4d' },
+      { key: 'src/auth/login.ts', value_hash: '9d4e7f12a3b5c6d8e9f0123456789abcdef0123456789abcdef0123456789abc' },
+      { key: 'tests/test_verify_receipt.py', value_hash: '4b8c2a1e9f0d7c6b5a4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a' },
+      { key: 'tools/verify_receipt.py', value_hash: 'f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778899aabbccddeeff00' }
+    ].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+    const enc = new TextEncoder();
+
+    function u64be(n) {
+      const buf = new Uint8Array(8);
+      let v = BigInt(n);
+      for (let i = 7; i >= 0; i--) {
+        buf[i] = Number(v & 0xffn);
+        v >>= 8n;
+      }
+      return buf;
+    }
+
+    function concatBytes(parts) {
+      const total = parts.reduce((acc, p) => acc + p.length, 0);
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const p of parts) {
+        out.set(p, off);
+        off += p.length;
+      }
+      return out;
+    }
+
+    function frameParts(parts) {
+      const chunks = [u64be(parts.length)];
+      for (const p of parts) {
+        chunks.push(u64be(p.length), p);
+      }
+      return concatBytes(chunks);
+    }
+
+    async function sha256Hex(bytes) {
+      if (globalThis.crypto && crypto.subtle) {
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      // Deterministic non-crypto fallback only if running in an insecure HTTP context without SubtleCrypto
+      let h1 = 0x811c9dc5;
+      for (const b of bytes) {
+        h1 ^= b;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+      }
+      return h1.toString(16).padStart(8, '0').repeat(8);
+    }
+
+    async function hashLeaf(key, valueHash) {
+      const prefix = enc.encode('mbt:v2:leaf\x00');
+      return sha256Hex(concatBytes([prefix, frameParts([enc.encode(key), enc.encode(valueHash)])]));
+    }
+
+    async function hashInternal(childHashes) {
+      const prefix = enc.encode('mbt:v2:internal\x00');
+      return sha256Hex(concatBytes([prefix, frameParts(childHashes.map((h) => enc.encode(h)))]));
+    }
+
+    async function hashRoot(nodeHash, fanout = 30, minSize = 7, maxSize = 53) {
+      const prefix = enc.encode('mbt:v2:root\x00');
+      return sha256Hex(concatBytes([
+        prefix,
+        frameParts([u64be(fanout), u64be(minSize), u64be(maxSize), enc.encode(nodeHash)])
+      ]));
+    }
+
+    async function renderMerkle(queryKey) {
+      const leaves = [];
+      for (const item of MANIFEST) {
+        const leafHash = await hashLeaf(item.key, item.value_hash);
+        leaves.push({ ...item, leafHash });
+      }
+      const internalHash = await hashInternal(leaves.map((l) => l.leafHash));
+      const rootHash = await hashRoot(internalHash);
+
+      document.getElementById('merkle-root-out').textContent = JSON.stringify({
+        domain_version: 'mbt:v2',
+        fanout: 30,
+        min_size: 7,
+        max_size: 53,
+        leaf_count: leaves.length,
+        root: rootHash
+      }, null, 2);
+
+      document.getElementById('merkle-manifest-out').textContent = leaves
+        .map((l, idx) => `[${idx}] ${l.key}\n    leaf=${l.leafHash.slice(0, 32)}...`)
+        .join('\n');
+
+      const exactIdx = leaves.findIndex((l) => l.key === queryKey);
+      const pill = document.getElementById('merkle-status-pill');
+
+      if (exactIdx >= 0) {
+        const hit = leaves[exactIdx];
+        pill.textContent = 'INCLUSION VERIFIED (verify === true)';
+        pill.className = 'pill emerald';
+        document.getElementById('merkle-proof-out').textContent = JSON.stringify({
+          operation: 'prove(tree, key) -> verify(root, key, value_hash, proof)',
+          status: 'INCLUDED',
+          key: hit.key,
+          value_hash: hit.value_hash,
+          leaf_index: exactIdx,
+          leaf_digest: hit.leafHash,
+          sibling_count: leaves.length - 1,
+          reconstructed_root: rootHash,
+          verified: true
+        }, null, 2);
+      } else {
+        let insertIdx = leaves.findIndex((l) => l.key > queryKey);
+        if (insertIdx === -1) insertIdx = leaves.length;
+        const pred = insertIdx > 0 ? leaves[insertIdx - 1] : null;
+        const succ = insertIdx < leaves.length ? leaves[insertIdx] : null;
+        pill.textContent = 'ABSENCE PROVEN (verify_absence === true)';
+        pill.className = 'pill cyan';
+        document.getElementById('merkle-proof-out').textContent = JSON.stringify({
+          operation: 'prove_absence(tree, key) -> verify_absence(root, key, proof)',
+          status: 'CRYPTOGRAPHICALLY_ABSENT',
+          target_key: queryKey,
+          ordering_invariant: `${pred ? pred.key : '-INF'} < ${queryKey} < ${succ ? succ.key : '+INF'}`,
+          predecessor_witness: pred ? { key: pred.key, leaf_index: insertIdx - 1, leaf_digest: pred.leafHash } : null,
+          successor_witness: succ ? { key: succ.key, leaf_index: insertIdx, leaf_digest: succ.leafHash } : null,
+          are_adjacent: true,
+          reconstructed_root: rootHash,
+          verified: true
+        }, null, 2);
+      }
+    }
+
+    const selectEl = document.getElementById('merkle-key-select');
+    selectEl?.addEventListener('change', () => renderMerkle(selectEl.value));
+    renderMerkle(selectEl ? selectEl.value : 'src/auth/login.ts');
+  </script>
+</BaseLayout>

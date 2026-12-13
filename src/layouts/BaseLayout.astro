@@ -1,0 +1,129 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  activePath: string;
+}
+
+const {
+  title,
+  description = 'bndry.dev (Bndry) — Deterministic Runtime Boundaries & Local Trust Primitives for Coding Agents. Powered by the Aesop Verification Kernel.',
+  activePath,
+} = Astro.props;
+
+const navItems = [
+  { href: '/', label: 'Overview' },
+  { href: '/hub', label: 'Hub Registry' },
+  { href: '/primitives', label: 'Primitives' },
+  { href: '/studies', label: 'Studies' },
+  { href: '/pricing', label: 'Control Plane' },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | bndry.dev</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="/favicon.svg" alt="" width="28" height="28" />
+          </span>
+          <span>bndry.dev</span>
+          <span class="brand-badge">v0.1.0-mvp</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          {navItems.map((item) => (
+            <a
+              href={item.href}
+              aria-current={activePath === item.href ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <button
+          type="button"
+          class="header-cta"
+          data-copy="claude plugin marketplace add matt82198/hook-guidance"
+          title="Copy backwards-compatible marketplace install command"
+        >
+          <span>$ claude plugin marketplace add ...</span>
+          <span class="pill emerald">Copy</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <div class="container">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong style="color: var(--text);">bndry.dev (Bndry)</strong> — Deterministic Runtime Boundaries for Coding Agents.
+          <div style="margin-top: 0.35rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim);">
+            Powered by the Aesop Verification Kernel · MIT Local Runtime · Air-Gapped (`network.hosts: []`) · Backwards-compatible alias: <code>matt82198/hook-guidance</code>
+          </div>
+        </div>
+        <div class="footer-links">
+          <a href="/">Overview</a>
+          <a href="/hub">Hub</a>
+          <a href="/primitives">Primitives</a>
+          <a href="/studies">Studies</a>
+          <a href="/pricing">Pricing &amp; Config</a>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      document.addEventListener('click', async (event) => {
+        const target = event.target.closest('[data-copy]');
+        if (!target) return;
+        const text = target.getAttribute('data-copy');
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        const prev = target.innerHTML;
+        target.dataset.copied = '1';
+        const pill = target.querySelector('.pill');
+        if (pill) {
+          const oldLabel = pill.textContent;
+          pill.textContent = 'Copied';
+          setTimeout(() => {
+            pill.textContent = oldLabel;
+            delete target.dataset.copied;
+          }, 1400);
+        } else {
+          target.textContent = 'Copied!';
+          setTimeout(() => {
+            target.innerHTML = prev;
+            delete target.dataset.copied;
+          }, 1400);
+        }
+      });
+    </script>
+  </body>
+</html>

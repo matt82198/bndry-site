@@ -1,0 +1,15 @@
+{
+  "name": "bndry-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test tests/bndry-site.test.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.5.1"
+  }
+}

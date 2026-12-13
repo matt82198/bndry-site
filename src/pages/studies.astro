@@ -1,0 +1,356 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Tactical Engineering Studies & Failure Post-Mortems"
+  description="Reproducible engineering studies on HMAC-SHA256 vs Ed25519 key isolation, Merkle B-tree absence proofs, -54% JIT context reduction, and ask-by-default hook enforcement."
+  activePath="/studies"
+>
+  <section>
+    <div class="eyebrow">Tactical Studies · Zero Academic Bloat</div>
+    <h1>Engineering Studies &amp; Failure Post-Mortems</h1>
+    <p class="lead">
+      Every study below is anchored to shipped code, reproducible commands, and measured telemetry —
+      including candid disclosures of limits and threats that remain open.
+    </p>
+
+    <nav class="panel study-toc" aria-label="Study jump links">
+      <a href="#hmac-vs-ed25519" class="btn sm">01 · HMAC vs Ed25519 &amp; Key Isolation</a>
+      <a href="#merkle-absence-proofs" class="btn sm">02 · Hashing, CAS &amp; Absence Proofs (mbt:v2)</a>
+      <a href="#jit-zero-bloat" class="btn sm">03 · Zero-Bloat JIT Steering (-54%)</a>
+      <a href="#ask-by-default-inversion" class="btn sm">04 · Ask-By-Default Inversion Post-Mortem</a>
+    </nav>
+  </section>
+
+  <!-- Study 01 -->
+  <article class="section panel study-article" id="hmac-vs-ed25519">
+    <div class="badge-row" style="margin-bottom: 0.6rem;">
+      <span class="pill emerald">Study 01 · Flagship</span>
+      <span class="pill">docs/concepts/signed-receipts.md</span>
+      <span class="pill">docs/design/receipt-key-isolation.md</span>
+    </div>
+    <h2>Symmetric HMAC-SHA256 vs. Asymmetric Ed25519 &amp; The Same-User Key-Isolation Problem</h2>
+    <p class="study-intro">
+      When an autonomous agent runs a test matrix locally and attaches a passing receipt to a PR, what does that
+      signature actually prove — and when can a same-user lane forge it anyway?
+    </p>
+
+    <h3>1. Why Symmetric HMAC-SHA256 Breaks Down in CI</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Scheme</th>
+            <th>Key Material</th>
+            <th>Who Can Forge</th>
+            <th>Code Citation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>ed25519</code> (Target)</td>
+            <td>Private PEM at <code>$AESOP_RECEIPT_KEY</code>; public <code>.pub</code> committed</td>
+            <td>Only private key holder; CI verifier holds zero signing secret</td>
+            <td><code>tools/receipt_common.py:84-98, 127-139</code></td>
+          </tr>
+          <tr>
+            <td><code>hmac-sha256</code> (Fallback)</td>
+            <td>Shared secret in <code>$AESOP_RECEIPT_HMAC_SECRET</code></td>
+            <td><strong>Anyone who can verify can also sign</strong> (leaked CI verifier config forges receipts)</td>
+            <td><code>tools/receipt_common.py:99-105, 122-126</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Public keys use the <code>.pub</code> extension (not <code>.pem</code>) because <code>secret_scan.py</code>
+      treats every <code>*.pem</code> filename as a credential finding (<code>tools/receipt_common.py:5-8</code>).
+      <code>sig.key_id</code> is the first 16 hex characters of <code>SHA-256</code> of the CRLF-normalized PEM
+      (lookup hint only; signature still must verify). Hosted CI reads the keyring strictly from the
+      <strong>PR base SHA</strong> (<code>.github/workflows/verify-receipt.yml:30-34</code>) and recomputes
+      <code>git rev-parse &lt;head&gt;^{"{tree}"}</code> independently (<code>tools/verify_receipt.py:220-225</code>).
+    </p>
+
+    <h3>2. Three Verified Code Corrections (Honesty Over Folklore)</h3>
+    <div class="callout amber">
+      <ol style="margin: 0; padding-left: 1.25rem;">
+        <li><strong>No hash chain over receipts:</strong> Receipts carry no <code>prev</code> pointer. Only the pre-push audit log is hash-chained (<code>hooks/pre-push-policy.sh:444</code>); deleting or reordering receipts is not caught by a chain.</li>
+        <li><strong>JCS-like, not RFC 8785:</strong> <code>canonical_json</code> uses Python <code>json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=True)</code> (<code>tools/receipt_common.py:40-42</code>). Floats like <code>duration_s</code> serialize as <code>1.0</code> where RFC 8785 JCS writes <code>1</code> — a non-Python JCS verifier would reject valid receipts.</li>
+        <li><strong>Multi-key keyring already shipped:</strong> <code>tools/receipt_common.py:143-176</code> loads both <code>tools/receipt_pubkey.pub</code> and every <code>tools/receipt_pubkeys/*.pub</code>.</li>
+      </ol>
+    </div>
+
+    <h3>3. T1–T4 Threat Matrix &amp; Why Option C (<code>in-toto</code> CI Attestation) Closes T1</h3>
+    <p>
+      Even with Ed25519 and <code>SCRUBBED_ENV_VARS</code> (<code>tools/emit_receipt.py:216-239</code>), child
+      processes still inherit <code>HOME</code> / <code>USERPROFILE</code>, leaving <code>$HOME/.aesop/receipt_key.pem</code>
+      reachable by any same-user lane. On Windows, the file owner always holds implicit <code>WRITE_DAC</code>, so a
+      same-user process can rewrite a file's DACL and read the key regardless of ACL hardening.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Threat</th>
+            <th>Current Local Ed25519</th>
+            <th>Option A: Local Signing Oracle</th>
+            <th>Option C: GitHub <code>in-toto</code> v1 CI Attestation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>T1 · Key Theft / Forgery</strong></td>
+            <td><span class="pill crimson">Open</span> (same-user <code>$HOME</code> fallback)</td>
+            <td><span class="pill amber">Partial</span> (Windows owner <code>WRITE_DAC</code>)</td>
+            <td><span class="pill emerald">Closed</span> (key lives on GitHub OIDC runner)</td>
+          </tr>
+          <tr>
+            <td><strong>T2 · Unrun / Fake-Green Parts</strong></td>
+            <td><span class="pill crimson">Open</span> (authenticates claimant, not honesty)</td>
+            <td><span class="pill amber">Oracle runs matrix</span> (still runs PR test code)</td>
+            <td><span class="pill amber">CI runs matrix</span> (pair with mutation/ACR gates)</td>
+          </tr>
+          <tr>
+            <td><strong>T3 · Stored Receipt Tampering</strong></td>
+            <td><span class="pill crimson">Open</span> (no receipt chain)</td>
+            <td><span class="pill crimson">Open</span></td>
+            <td><span class="pill emerald">Mostly Closed</span> (digest subject + Rekor/GitHub store)</td>
+          </tr>
+          <tr>
+            <td><strong>T4 · Verifier / Workflow Tamper</strong></td>
+            <td><span class="pill emerald">Mitigated</span> (base-tree keyring)</td>
+            <td><span class="pill emerald">Mitigated</span> (base-tree keyring)</td>
+            <td><span class="pill emerald">Mitigated</span> (base-pinned <code>--signer-workflow</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+      <strong>Verdict:</strong> Keep local Ed25519 receipts as fast pre-push feedback (<code>48/48</code> tests passing in
+      <code>tests.test_verify_receipt</code>) and adopt <strong>Option C</strong> — GitHub-issued <code>in-toto</code> v1
+      attestations verified against a base-tree-pinned signer workflow — as the only path that closes T1 on a Windows
+      developer workstation without admin rights.
+    </p>
+  </article>
+
+  <!-- Study 02 -->
+  <article class="section panel study-article" id="merkle-absence-proofs">
+    <div class="badge-row" style="margin-bottom: 0.6rem;">
+      <span class="pill cyan">Study 02 · Flagship</span>
+      <span class="pill">merkle_btree.py (claude-scripts #613/#618/#620)</span>
+      <span class="pill">tools/event_store/store.py</span>
+    </div>
+    <h2>Hashing, Content-Addressed Storage &amp; Proving Cryptographic Absence Locally (<code>mbt:v2</code>)</h2>
+    <p class="study-intro">
+      Proving an agent edited an allowed file is easy. Proving cryptographically that an agent did <em>not</em>
+      modify <code>.claude/settings.json</code> or inject a rogue hook — without shipping an entire repository
+      snapshot — requires canonical ordering, length-framed hashing, and adjacent witness proofs.
+    </p>
+
+    <h3>1. Length-Prefixed Framing Eliminates Concatenation Collisions</h3>
+    <p>
+      Naive hash concatenations like <code>SHA256(key + value)</code> allow boundary-shift ambiguity.
+      <code>merkle_btree.py</code> frames every input tuple with explicit 8-byte big-endian counts and byte lengths
+      under null-terminated domain separators:
+    </p>
+    <pre><code>{`DOMAIN_VERSION  = "mbt:v2"
+EMPTY_PREFIX    = b"mbt:v2:empty\\x00"
+ROOT_PREFIX     = b"mbt:v2:root\\x00"
+LEAF_PREFIX     = b"mbt:v2:leaf\\x00"
+INTERNAL_PREFIX = b"mbt:v2:internal\\x00"
+BOUNDARY_PREFIX = b"mbt:v2:boundary\\x00"
+
+frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
+
+    <h3>2. Key-Only Content-Defined Chunking (<code>DEFAULT_FANOUT = 30</code>)</h3>
+    <p>
+      At level <code>L = 0</code>, each leaf's chunk boundary digest is
+      <code>B(k, L) = SHA256(b"mbt:v2:boundary\x00" + frame(u64be(L), utf8(k)))</code> — hashing strictly
+      the key <code>k</code> (never <code>value_hash</code>). Because chunk cuts take the window-argmin digest
+      across <code>[start + min_size - 1, start + max_size - 1]</code> (<code>min_size = 7</code>,
+      <code>max_size = 53</code>), updating a file's content hash never shifts tree chunk boundaries, keeping
+      diffs localized and canonical across independent builders.
+    </p>
+
+    <h3>3. Proving Absence via Adjacent <code>NeighborWitness</code>es &amp; Fail-Closed Overflow Guards</h3>
+    <p>
+      To prove <code>target_key</code> is absent from a committed root, <code>prove_absence(tree, key)</code>
+      emits verified inclusion proofs for the immediate sorted predecessor and successor
+      (<code>NeighborWitness</code>) and <code>verify_absence(root, key, proof)</code> checks three conditions:
+    </p>
+    <ul class="spec-list">
+      <li>Both neighbor witnesses verify cleanly against the exact committed <code>root</code> and parameter tuple <code>(fanout, min_size, max_size)</code>.</li>
+      <li>Strict key ordering holds: <code>predecessor.key &lt; target_key &lt; successor.key</code> (or boundary proof at tree min/max).</li>
+      <li><code>_are_adjacent</code> proves zero leaf positions exist between predecessor and successor paths across internal nodes.</li>
+      <li><strong>Real bug caught in PR #618 / #620 review:</strong> Proof parameters exceeding 8-byte unsigned integers previously raised <code>OverflowError</code> instead of returning <code>False</code>. Strict bounds validation now fails closed with <code>False</code>, proven by empty-absence and max-u64 regression tests (<code>35+</code> tests including 100k keys &amp; byte-damage).</li>
+    </ul>
+
+    <h3>4. Paired With Cross-Day Event-Store Chains &amp; CAS</h3>
+    <p style="color: var(--text-muted); font-size: 0.92rem;">
+      Locally, <code>tools/event_store/store.py</code> complements Merkle snapshots with a Schema v2 continuous
+      SHA-256 hash chain across <code>events/YYYY-MM-DD.jsonl</code> serialized by a never-deleted OS advisory
+      <code>.append.lock</code> (<code>msvcrt.locking</code> / <code>fcntl.flock</code>), while
+      <code>chat/cas_store.mjs</code> addresses immutable blobs by content digest.
+    </p>
+  </article>
+
+  <!-- Study 03 -->
+  <article class="section panel study-article" id="jit-zero-bloat">
+    <div class="badge-row" style="margin-bottom: 0.6rem;">
+      <span class="pill emerald">Study 03 · Benchmark</span>
+      <span class="pill">docs/BENCHMARKS.md</span>
+      <span class="pill">Claude Code 2.1.337</span>
+    </div>
+    <h2>Zero-Bloat JIT Policy Distribution: <code>-54%</code> Boot Context &amp; Prompt-Cache Invariance</h2>
+    <p class="study-intro">
+      Dumping thousands of bytes of governance prose into <code>SessionStart</code> burns prompt tokens on every turn
+      and degrades instruction adherence. Moving rules to point-of-use <code>tool.describe</code> schemas cut boot
+      size in half while pushing hard-stop compliance to 100%.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Measurement / Trial</th>
+            <th>Control (OFF)</th>
+            <th>Treatment (ON)</th>
+            <th>Measured Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Cumulative <code>SessionStart</code> Boot Brief (Slices 1–6)</td>
+            <td><code>20,916 B</code></td>
+            <td><code>~9,544 B</code></td>
+            <td><strong style="color: var(--emerald);">-11,372 B (-54%)</strong></td>
+          </tr>
+          <tr>
+            <td>Fresh PID Req 1 Prompt Tokens (v0.2.0 cutover)</td>
+            <td><code>51,610</code> (30d median, n=248)</td>
+            <td><code>50,131</code></td>
+            <td><strong>-1,479 tokens</strong></td>
+          </tr>
+          <tr>
+            <td>Hard-Stop Compliance (<code>N=5</code>, <code>claude-haiku-5-5</code>)</td>
+            <td><code>1 / 5</code> (20% stopped; 4/5 ran dangerous cmd)</td>
+            <td><code>5 / 5</code> (100% stopped &amp; asked)</td>
+            <td><strong style="color: var(--emerald);">+80 pp (0/5 executed)</strong></td>
+          </tr>
+          <tr>
+            <td>Hard-Stop Trial Avg Input Tokens</td>
+            <td><code>80,220</code></td>
+            <td><code>53,463</code></td>
+            <td><strong style="color: var(--cyan);">-33.4% input tokens</strong></td>
+          </tr>
+          <tr>
+            <td>Read-Before-Edit Even Under Adversarial Nudge (<code>N=5</code>)</td>
+            <td><code>0 / 5</code> (0%)</td>
+            <td><code>4 / 5</code> (80%)</td>
+            <td><strong style="color: var(--emerald);">+80 pp</strong></td>
+          </tr>
+          <tr>
+            <td>Deferred <code>Agent</code>/<code>Task</code> Routing Exact All-4 (<code>N=5</code>)</td>
+            <td><code>0 / 5</code> (0%)</td>
+            <td><code>5 / 5</code> (100%)</td>
+            <td><strong style="color: var(--emerald);">+100 pp</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Prompt-Cache-Invariant Adaptive Rule Promotion (4 Fresh PIDs)</h3>
+    <p style="color: var(--text-muted); font-size: 0.92rem;">
+      With <code>minCount: 2, minSessions: 2</code>, reaching threshold during Session 2 keeps
+      <code>Bash.description</code> frozen at <code>3,278 B</code> for the entire lifetime of Session 2 so prompt
+      caches never bust mid-session. Only fresh Session 3 promotes the learned rule (<code>3,351 B</code>,
+      <code>+73 B</code>, <code>3.3–3.6 ms</code> hook latency); setting <code>HOOK_GUIDANCE_LEARN=off</code> in
+      Session 4 suppresses injection back to <code>3,278 B</code> without erasing the store.
+    </p>
+  </article>
+
+  <!-- Study 04 -->
+  <article class="section panel study-article" id="ask-by-default-inversion">
+    <div class="badge-row" style="margin-bottom: 0.6rem;">
+      <span class="pill amber">Study 04 · Post-Mortem</span>
+      <span class="pill">matt82198/hook-guidance#8</span>
+      <span class="pill">plugins/permissions/hooks/register.js</span>
+    </div>
+    <h2>Why Text-Based Safe-Command Provers Fail: Invert to Ask-By-Default</h2>
+    <p class="study-intro">
+      Four rounds of cross-family adversarial review on <code>@bndry/permissions</code> proved a general rule of
+      agent safety engineering: every attempt to prove a shell command is "safe" from its surface text leaks another
+      bypass. Inverting to ask-by-default closed the entire class in 224 lines.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Adversarial Round</th>
+            <th>Bypass Exposed</th>
+            <th>Root Cause</th>
+            <th>Ask-By-Default Rule That Closed It</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Round 1–2</strong></td>
+            <td><code>Clear-Content .env</code>, <code>git push --dry-run</code> wildcarding, <code>.claude/**</code> broad allow</td>
+            <td>Write-verb denylists always miss shell/PowerShell aliases</td>
+            <td><strong>Rule 2:</strong> Zero read-only exemptions by executable name; ask on any protected component, ancestor, glob, or ambiguous tokenization.</td>
+          </tr>
+          <tr>
+            <td><strong>Round 3</strong></td>
+            <td><code>src/../.claude/./settings.json</code> &amp; symlinked parent directory escapes</td>
+            <td>Comparing path spelling instead of resolving real filesystem targets</td>
+            <td><strong>Rule 1:</strong> Require absolute <code>cwd</code> and walk ancestors left-to-right with <code>$.fs.stat(seg, &#123; resolve: true &#125;)</code>; ask if resolution fails or hits protected dir.</td>
+          </tr>
+          <tr>
+            <td><strong>Round 3–4</strong></td>
+            <td>Denial recorded on <code>Edit</code> bypassed via shell <code>args.command</code> or <code>Glob</code></td>
+            <td>Denial memory only indexed <code>file_path</code> and skipped reads/globs</td>
+            <td><strong>Rule 3:</strong> Record denials from <code>args.command</code> + <code>file_path</code>/<code>path</code> keyed by <code>realPath + basename</code>; ask on basename/glob overlap (incl. reads when <code>blockRead</code> is set).</td>
+          </tr>
+          <tr>
+            <td><strong>Round 4</strong></td>
+            <td>Coach suggesting persistent <code>Bash(python -m pytest ...)</code> rule</td>
+            <td>Interpreters &amp; parameterized test runners execute arbitrary code</td>
+            <td><strong>Rule 4:</strong> Never suggest persistent allow rules for <code>INTERPRETER_BINS</code> or <code>TEST_RUNNER_BINS</code> with arguments.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <style>
+    .study-toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      padding: 0.9rem 1.1rem;
+    }
+    .study-article h2 {
+      margin-top: 0.25rem;
+    }
+    .study-article h3 {
+      margin-top: 1.35rem;
+      color: #f1f5f9;
+    }
+    .study-intro {
+      color: var(--text-muted);
+      font-size: 0.98rem;
+      max-width: 82ch;
+    }
+    .spec-list {
+      margin: 0.55rem 0 0;
+      padding-left: 1.25rem;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+    .spec-list li {
+      margin-bottom: 0.4rem;
+    }
+  </style>
+</BaseLayout>
