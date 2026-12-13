@@ -18,8 +18,8 @@
       "latencyMs": 1.9,
       "footprint": "224 lines (register.js)",
       "networkHosts": [],
-      "testsPassing": 10,
-      "testsLabel": "10/10 plugin tests",
+      "testsPassing": 11,
+      "testsLabel": "11/11 plugin tests",
       "summary": "Ask-by-default fail-closed permission guard for Claude Code. Walks ancestors left-to-right with realpath stat resolution, removes executable-name shell exemptions, tracks denials by canonical path and basename across args.command and globs, and blocks interpreter/test-runner allowlist poisoning.",
       "capabilities": [
         "ask-by-default",

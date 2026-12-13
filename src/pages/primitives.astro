@@ -3,23 +3,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout
-  title="Aesop & Local Cryptographic Trust Primitives"
-  description="Reference specifications and interactive mbt:v2 Merkle B-tree inclusion and absence proof explorer powered by the Aesop Verification Kernel."
+  title="Crypto Lab — Local Cryptographic Trust Primitives"
+  description="Interactive mbt:v2 Merkle B-tree inclusion & absence proof lab and reference specifications discussed in #crypto-receipts."
   activePath="/primitives"
 >
   <section>
-    <div class="eyebrow">Plane 3 · Aesop Verification Kernel</div>
+    <div class="eyebrow">Crypto Lab · Shared Free Under #crypto-receipts</div>
     <h1>Local Cryptographic Trust Primitives</h1>
     <p class="lead">
       Prompt rules steer; local cryptography proves. Every primitive below runs locally with stdlib-first
-      code, deterministic canonical serialization, and independent verifier recomputation.
+      code, deterministic canonical serialization, and independent verifier recomputation —
+      <a href="/channels">debate threat models in #crypto-receipts</a>.
     </p>
   </section>
 
   <!-- Interactive Client-Side Merkle B-Tree (mbt:v2) Explorer -->
   <section class="section" id="merkle-explorer">
     <div class="eyebrow">Live Web Crypto SHA-256 Verifier (mbt:v2)</div>
-    <h2>Interactive Merkle B-Tree Inclusion &amp; Absence Witness Explorer</h2>
+    <h2>Interactive Merkle B-Tree Inclusion &amp; Absence Witness Lab</h2>
     <p class="lead">
       Select any path below to compute live domain-separated <code>mbt:v2:leaf\x00</code> and
       <code>mbt:v2:root\x00</code> SHA-256 digests in your browser. Present keys return an
@@ -29,7 +30,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     <div class="panel">
       <div class="explorer-bar">
-        <label for="merkle-key-select" style="font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted);">
+        <label for="merkle-key-select" class="mono-dim" style="color: var(--text-muted);">
           Query Path in Sorted Manifest:
         </label>
         <select id="merkle-key-select" class="merkle-select">
@@ -45,14 +46,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <div class="grid-2" style="margin-top: 1rem;">
         <div>
-          <div class="spec-label">Committed Tree Root (<code>mbt:v2:root\x00</code>)</div>
-          <pre><code id="merkle-root-out"></code></pre>
-          <div class="spec-label">Sorted Manifest Entries (6 Committed Keys)</div>
-          <pre><code id="merkle-manifest-out"></code></pre>
+          <div class="code-window">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>committed-root.json (mbt:v2:root\x00)</span>
+            </div>
+            <pre><code id="merkle-root-out"></code></pre>
+          </div>
+          <div class="code-window">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>sorted-manifest.txt (6 committed keys)</span>
+            </div>
+            <pre><code id="merkle-manifest-out"></code></pre>
+          </div>
         </div>
         <div>
-          <div class="spec-label">Proof Verification Trace (<code>prove</code> / <code>prove_absence</code>)</div>
-          <pre><code id="merkle-proof-out"></code></pre>
+          <div class="code-window tall">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>proof-trace.json (prove / prove_absence)</span>
+            </div>
+            <pre><code id="merkle-proof-out"></code></pre>
+          </div>
         </div>
       </div>
     </div>
@@ -68,6 +84,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div class="badge-row" style="margin-bottom: 0.5rem;">
           <span class="pill emerald">Primitive 01</span>
           <span class="pill">tools/emit_receipt.py · tools/verify_receipt.py</span>
+          <a href="/channels" class="pill indigo" style="margin-left: auto;">Discuss in #crypto-receipts →</a>
         </div>
         <h3>Asymmetric Ed25519 Receipts &amp; Base-Tree Keyring Pinning</h3>
         <p style="color: var(--text-muted);">
@@ -87,6 +104,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div class="badge-row" style="margin-bottom: 0.5rem;">
           <span class="pill cyan">Primitive 02</span>
           <span class="pill">merkle_btree.py (claude-scripts #613, #618, #620)</span>
+          <a href="/channels" class="pill indigo" style="margin-left: auto;">Critique mbt:v2 in #crypto-receipts →</a>
         </div>
         <h3>Canonical Merkle B-Trees (<code>mbt:v2</code>) &amp; Adjacent-Witness Absence Proofs</h3>
         <p style="color: var(--text-muted);">
@@ -147,7 +165,7 @@ Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)
           Coordinates concurrent coding agents without silent merge clobbers or fake-green status rolls:
         </p>
         <ul class="spec-list">
-          <li><strong>Truthful outcome reconciliation:</strong> Reconciles every scheduled work item into explicit <code>SUCCESS | PARTIAL | FAILED | BLOCKED | NO_WORK</code> states instead of masking partial failures as green.</li>
+          <li><strong>Truthful outcome reconciliation:</strong> Computes per-item outcomes once and never lets wave-level aborts, cross-repo records, or report I/O errors overwrite already-confirmed states.</li>
           <li><strong>Guardrail G13 symbol survival:</strong> Verifies post-merge that conflict resolutions preserved every function/class introduced by the PR (catching wholesale <code>--ours</code>/<code>--theirs</code> drops).</li>
         </ul>
       </article>
@@ -163,22 +181,14 @@ Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)
     }
     .merkle-select {
       flex: 1;
-      min-width: 260px;
+      min-width: 240px;
       background: var(--bg-code);
       color: var(--text);
       border: 1px solid var(--border-bright);
       border-radius: var(--radius-sm);
-      padding: 0.55rem 0.75rem;
+      padding: 0.52rem 0.75rem;
       font-family: var(--font-mono);
-      font-size: 0.84rem;
-    }
-    .spec-label {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-dim);
-      margin-top: 0.45rem;
+      font-size: 0.83rem;
     }
     .primitives-stack {
       display: flex;
@@ -187,10 +197,10 @@ Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)
       margin-top: 1.1rem;
     }
     .spec-list {
-      margin: 0.65rem 0 0;
+      margin: 0.6rem 0 0;
       padding-left: 1.25rem;
       color: var(--text-muted);
-      font-size: 0.92rem;
+      font-size: 0.91rem;
     }
     .spec-list li {
       margin-bottom: 0.42rem;
@@ -243,7 +253,6 @@ Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)
         const digest = await crypto.subtle.digest('SHA-256', bytes);
         return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
       }
-      // Deterministic non-crypto fallback only if running in an insecure HTTP context without SubtleCrypto
       let h1 = 0x811c9dc5;
       for (const b of bytes) {
         h1 ^= b;

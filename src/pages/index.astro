@@ -1,23 +1,34 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import threadData from '../data/threads.json';
+
+const featuredThreads = threadData.threads.slice(0, 3);
+const initialThread = featuredThreads[0];
 ---
 
 <BaseLayout
-  title="Deterministic Runtime Boundaries for Coding Agents"
+  title="Free Architecture Critique Channels & Open Guardrails for AI Systems Engineers"
   activePath="/"
 >
   <section class="hero">
     <div class="eyebrow">
       <span>●</span>
-      <span>Powered by the Aesop Verification Kernel · MIT Local Runtime</span>
+      <span>100% Free Engineering Community · MIT Local Guardrails · Zero Sales Pitch</span>
     </div>
-    <h1>Deterministic Runtime Boundaries &amp; Local Trust Primitives for Coding Agents</h1>
+    <h1>Where AI systems nerds share architecture diagrams &amp; critique failure modes in threads.</h1>
     <p class="lead">
-      <strong>bndry.dev</strong> is the zero-bloat registry and control plane for plug-and-play agent guardrails:
-      Just-In-Time policy distribution (<code>tool.describe</code>), ask-by-default stateful enforcement
-      (<code>tool.check</code> + <code>tool.call</code>), and cryptographic local proofs (Ed25519 receipts &amp;
-      <code>mbt:v2</code> Merkle absence witnesses) — all air-gapped with zero runtime dependencies.
+      Think Discord for agent-infrastructure builders — centered around interactive system diagrams instead of walls of
+      text. Drop a multi-agent or harness topology into <code>#arch-critique</code>, pin failure-mode reviews directly
+      to nodes in the graph, and pull zero-dependency MIT hooks &amp; local cryptographic primitives built from real
+      post-mortems.
     </p>
+
+    <div class="badge-row" style="margin-bottom: 1.15rem;">
+      <a href="/channels" class="btn primary">Open #arch-critique Channels →</a>
+      <a href="/channels#composer" class="btn indigo">+ Post a System Diagram</a>
+      <a href="/hub" class="btn">Browse Free Guardrails</a>
+      <a href="/pricing" class="btn">Generate managed-settings.json</a>
+    </div>
 
     <div class="install-box">
       <code class="install-cmd">
@@ -25,18 +36,135 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </code>
       <button
         type="button"
-        class="btn sm primary"
+        class="btn sm"
         data-copy="claude plugin marketplace add matt82198/hook-guidance && claude plugin install permissions@hook-guidance"
       >
-        Copy CLI
+        Copy Free CLI
       </button>
     </div>
+  </section>
 
-    <div class="badge-row" style="margin-top: 1rem;">
-      <a href="/hub" class="btn primary">Explore Hub Registry →</a>
-      <a href="/primitives" class="btn">Inspect Trust Primitives</a>
-      <a href="/studies" class="btn">Read HMAC vs Ed25519 Study</a>
-      <a href="/pricing" class="btn">Generate managed-settings.json</a>
+  <!-- Live Above-The-Fold #arch-critique Preview -->
+  <section class="section" id="home-channel-preview">
+    <div class="section-head-row">
+      <div>
+        <div class="eyebrow">Live Channel Preview · Click Any Node to Inspect Pinned Critiques</div>
+        <h2 style="margin-bottom: 0.25rem;">System Diagrams With Node-Pinned Thread Critiques</h2>
+      </div>
+      <a href="/channels" class="btn sm indigo">Open Full 5-Channel Workspace →</a>
+    </div>
+
+    <div class="home-ws">
+      <div class="home-ws-top">
+        <div class="badge-row" role="tablist" aria-label="Featured architecture threads">
+          {featuredThreads.map((t, idx) => (
+            <button
+              type="button"
+              class={`btn sm ${idx === 0 ? 'active' : ''}`}
+              data-home-thread={t.id}
+            >
+              #{t.channel} · {t.tag}
+            </button>
+          ))}
+        </div>
+        <a id="home-open-thread-link" href={`/channels?thread=${initialThread.id}`} class="btn sm primary">
+          Reply in Thread →
+        </a>
+      </div>
+
+      <div class="home-ws-body">
+        <div class="home-ws-canvas-col">
+          <div class="home-thread-meta-row">
+            <strong id="home-thread-title">{initialThread.title}</strong>
+            <span class="mono-dim" id="home-thread-author">
+              {initialThread.author} · {initialThread.time}
+            </span>
+          </div>
+          <p id="home-thread-summary" class="home-thread-summary">{initialThread.summary}</p>
+
+          <div class="diagram-canvas-wrap">
+            <svg
+              id="home-diagram-svg"
+              class="diagram-svg"
+              viewBox="0 0 760 250"
+              role="img"
+              aria-label="Featured system architecture diagram preview"
+            >
+              <defs>
+                <marker id="home-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b" />
+                </marker>
+                <marker id="home-arrow-risk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f43f5e" />
+                </marker>
+              </defs>
+              <g id="home-edges-layer"></g>
+              <g id="home-nodes-layer"></g>
+            </svg>
+          </div>
+          <div class="badge-row" id="home-node-chips" style="margin-top: 0.65rem;"></div>
+        </div>
+
+        <div class="home-ws-thread-col">
+          <div class="home-ws-thread-head">
+            <span>Thread Critiques</span>
+            <span class="pill cyan" id="home-pin-filter">All nodes</span>
+          </div>
+          <div id="home-replies-list" class="home-replies-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- What Engineers Build & Share Together -->
+  <section class="section">
+    <div class="eyebrow">100% Free Open Platform · Zero Paywalls</div>
+    <h2>Built by Systems Nerds, Shared Openly Under MIT</h2>
+    <div class="grid-3" style="margin-top: 1.1rem;">
+      <article class="panel card-flex">
+        <div class="badge-row" style="margin-bottom: 0.6rem;">
+          <span class="pill indigo"># Channels</span>
+          <span class="pill emerald">100% Free</span>
+        </div>
+        <h3>Diagram-First Architecture Threads</h3>
+        <p style="color: var(--text-muted); font-size: 0.91rem; margin: 0;">
+          Post multi-agent topologies, sandbox egress graphs, or hook state machines. Peers pin failure modes straight
+          to nodes and export Mermaid graphs in one click.
+        </p>
+        <div class="card-footer">
+          <a href="/channels" class="btn sm">Jump Into #arch-critique →</a>
+        </div>
+      </article>
+
+      <article class="panel card-flex">
+        <div class="badge-row" style="margin-bottom: 0.6rem;">
+          <span class="pill cyan">@bndry/* Hub</span>
+          <span class="pill emerald">0 Deps · Air-Gapped</span>
+        </div>
+        <h3>Drop-In Local Guardrails</h3>
+        <p style="color: var(--text-muted); font-size: 0.91rem; margin: 0;">
+          Six zero-dependency guardrails forged directly out of community bypass threads: JIT <code>tool.describe</code>
+          steering, ask-by-default <code>tool.check</code>, and local receipt verifiers.
+        </p>
+        <div class="card-footer">
+          <a href="/hub" class="btn sm">Browse 6 Free Packages →</a>
+        </div>
+      </article>
+
+      <article class="panel card-flex">
+        <div class="badge-row" style="margin-bottom: 0.6rem;">
+          <span class="pill amber">Field Notes &amp; Crypto Lab</span>
+          <span class="pill">Code-Anchored</span>
+        </div>
+        <h3>Post-Mortems &amp; Local Proofs</h3>
+        <p style="color: var(--text-muted); font-size: 0.91rem; margin: 0;">
+          Every claim cites exact code and benchmarks: Windows <code>WRITE_DAC</code> key isolation,
+          <code>mbt:v2</code> Merkle absence witnesses, and <code>-54%</code> boot-context diets.
+        </p>
+        <div class="card-footer">
+          <a href="/studies" class="btn sm">Read All 4 Field Notes →</a>
+        </div>
+      </article>
     </div>
 
     <div class="metrics-strip">
@@ -68,19 +196,19 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
   </section>
 
-  <!-- Interactive Two-Plane Trace & Ed25519 Receipt Simulator -->
+  <!-- Interactive Guardrail & Receipt Sandbox (From #hook-bypasses & #crypto-receipts) -->
   <section class="section" id="simulator">
-    <div class="eyebrow">Interactive Two-Plane Trace + Receipt Verifier</div>
-    <h2>Watch a Denial Stop a Shell Bypass Pre-Execution</h2>
+    <div class="eyebrow">Live Sandbox From #hook-bypasses &amp; #crypto-receipts</div>
+    <h2>Run a Guardrail &amp; Receipt Tamper Check in Your Browser</h2>
     <p class="lead">
-      Toggle real test cases from <code>plugins/permissions/hooks/register.js</code> (224 lines, ask-by-default inversion)
-      and mutate the Plane 3 <code>tools/verify_receipt.py</code> envelope to compare asymmetric <code>ed25519</code>
-      against symmetric <code>hmac-sha256</code>.
+      Toggle real bypass tests from <code>plugins/permissions/hooks/register.js</code> (ask-by-default inversion,
+      <code>onFailure: "block"</code>, <code>allowManagedHooksOnly</code>) and mutate the
+      <code>tools/verify_receipt.py</code> envelope to compare <code>ed25519</code> against <code>hmac-sha256</code>.
     </p>
 
     <div class="panel">
       <div class="sim-toolbar">
-        <span class="sim-label">1. Select Runtime Scenario:</span>
+        <span class="sim-label">1. Select Runtime Bypass Scenario:</span>
         <div class="badge-row" role="group" aria-label="Runtime enforcement scenarios">
           <button type="button" class="btn sm active" data-scenario="shell-bypass">
             Shell Bypass After Edit Denial
@@ -105,18 +233,34 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </div>
           <p id="sim-p1-text" class="trace-desc"></p>
 
-          <div class="trace-head" style="margin-top: 1rem;">
+          <div class="trace-head" style="margin-top: 0.9rem;">
             <span class="pill amber">Plane 2: tool.check + tool.call</span>
             <span id="sim-decision-pill" class="pill amber">ASK-BY-DEFAULT</span>
           </div>
-          <div class="code-label">Incoming Tool Call Payload</div>
-          <pre><code id="sim-payload"></code></pre>
 
-          <div class="code-label">Deterministic Guard Trace (<code>register.js</code>)</div>
-          <pre><code id="sim-trace"></code></pre>
+          <div class="code-window">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>incoming-tool-call.json</span>
+            </div>
+            <pre><code id="sim-payload"></code></pre>
+          </div>
 
-          <div class="code-label">Session Denial Memory (<code>scope.denied</code> · LRU cap 32)</div>
-          <pre><code id="sim-memory"></code></pre>
+          <div class="code-window">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>register.js · deterministic guard trace</span>
+            </div>
+            <pre><code id="sim-trace"></code></pre>
+          </div>
+
+          <div class="code-window">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>scope.denied (LRU cap 32)</span>
+            </div>
+            <pre><code id="sim-memory"></code></pre>
+          </div>
         </div>
 
         <div class="trace-box">
@@ -125,7 +269,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <span id="sim-verdict-pill" class="pill emerald">EXIT 0 · VALID</span>
           </div>
 
-          <div class="sim-tamper-bar">
+          <div class="sim-tamper-bar" style="margin-top: 0.7rem;">
             <span class="sim-label">2. Tamper / Scheme Control:</span>
             <div class="badge-row" role="group" aria-label="Receipt tamper controls">
               <button type="button" class="btn sm active" data-tamper="valid-ed25519">
@@ -143,79 +287,139 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             </div>
           </div>
 
-          <div id="sim-tamper-callout" class="callout emerald" style="margin-top: 0.75rem;"></div>
+          <div id="sim-tamper-callout" class="callout emerald" style="margin-top: 0.75rem; min-height: 92px;"></div>
 
-          <div class="code-label">Canonical Envelope (<code>tools/receipt_common.py:40-42</code>)</div>
-          <pre><code id="sim-receipt-json"></code></pre>
+          <div class="code-window tall">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>canonical-envelope.json (tools/receipt_common.py:40-42)</span>
+            </div>
+            <pre><code id="sim-receipt-json"></code></pre>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Three-Layer Architecture -->
-  <section class="section">
-    <div class="eyebrow">Core Architecture</div>
-    <h2>Edge Primitives Free Forever. Control Plane Built for Teams.</h2>
-    <div class="grid-3" style="margin-top: 1.15rem;">
-      <article class="panel">
-        <div class="badge-row" style="margin-bottom: 0.65rem;">
-          <span class="pill cyan">Layer 1 · Core Product</span>
-          <span class="pill emerald">MIT Edge</span>
-        </div>
-        <h3>The Guardrail &amp; Policy Hub</h3>
-        <p style="color: var(--text-muted); font-size: 0.93rem;">
-          Zero-dependency plugins for JIT schema steering, realpath ask-by-default enforcement, fail-closed
-          <code>onFailure: "block"</code> + <code>allowManagedHooksOnly</code> configs, and decoupled PR verification.
-        </p>
-        <a href="/hub" class="btn sm" style="margin-top: 0.4rem;">Browse 6 Verified Packages →</a>
-      </article>
-
-      <article class="panel">
-        <div class="badge-row" style="margin-bottom: 0.65rem;">
-          <span class="pill emerald">Layer 2 · Local Trust</span>
-          <span class="pill">Aesop Kernel</span>
-        </div>
-        <h3>Cryptographic Local Proofs</h3>
-        <p style="color: var(--text-muted); font-size: 0.93rem;">
-          Base-tree pinned Ed25519 receipts, <code>mbt:v2</code> Merkle B-tree inclusion &amp; adjacent-witness
-          absence proofs, cross-day SHA-256 event-store chains, and head-pinned review verdicts.
-        </p>
-        <a href="/primitives" class="btn sm" style="margin-top: 0.4rem;">Inspect Primitives &amp; Explorer →</a>
-      </article>
-
-      <article class="panel">
-        <div class="badge-row" style="margin-bottom: 0.65rem;">
-          <span class="pill amber">Layer 3 · Tactical Studies</span>
-          <span class="pill">Zero Fluff</span>
-        </div>
-        <h3>Code-Anchored Post-Mortems</h3>
-        <p style="color: var(--text-muted); font-size: 0.93rem;">
-          Every benchmark and threat claim cites exact files and tests: same-user key isolation (T1–T4),
-          RFC 8785 JCS float divergence, prompt-cache invariance, and 4 rounds of adversarial bypasses.
-        </p>
-        <a href="/studies" class="btn sm" style="margin-top: 0.4rem;">Read All 4 Engineering Studies →</a>
-      </article>
-    </div>
-  </section>
-
   <style>
-    .sim-toolbar, .sim-tamper-bar {
+    .section-head-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .home-ws {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      overflow: hidden;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3);
+    }
+    .home-ws-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding: 0.75rem 1rem;
+      background: var(--bg-rail);
+      border-bottom: 1px solid var(--border);
+    }
+    .home-ws-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    }
+    .home-ws-body > * {
+      min-width: 0;
+    }
+    .home-ws-canvas-col {
+      padding: 1rem 1.15rem;
+      border-right: 1px solid var(--border);
+      background: #0e1420;
+    }
+    .home-thread-meta-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .home-thread-summary {
+      margin: 0.4rem 0 0.8rem;
+      font-size: 0.87rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .home-ws-thread-col {
+      background: #111826;
+      display: flex;
+      flex-direction: column;
+    }
+    .home-ws-thread-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.88rem;
+      background: rgba(8, 11, 17, 0.45);
+    }
+    .home-replies-list {
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      max-height: 410px;
+      overflow-y: auto;
+    }
+    .home-reply-item {
+      background: rgba(17, 23, 35, 0.85);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.7rem 0.8rem;
+    }
+    .home-reply-item.is-pin {
+      border-color: var(--indigo);
+    }
+    .home-reply-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+    .home-reply-body {
+      margin: 0;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      line-height: 1.48;
+    }
+    .sim-toolbar,
+    .sim-tamper-bar {
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
     }
     .sim-label {
       font-family: var(--font-mono);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
     .trace-box {
-      background: rgba(8, 11, 16, 0.55);
+      background: rgba(8, 11, 17, 0.52);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 1rem 1.1rem;
+      padding: 1rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
     .trace-head {
       display: flex;
@@ -224,25 +428,168 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       gap: 0.5rem;
       flex-wrap: wrap;
     }
-    .mono-dim {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--text-dim);
-    }
     .trace-desc {
-      margin: 0.55rem 0 0;
-      font-size: 0.88rem;
+      margin: 0.5rem 0 0;
+      font-size: 0.86rem;
       color: var(--text-muted);
+      min-height: 44px;
     }
-    .code-label {
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      color: var(--text-dim);
-      margin-top: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+    @media (max-width: 960px) {
+      .home-ws-body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .home-ws-canvas-col {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
     }
   </style>
+
+  <script id="home-threads-seed" type="application/json" set:html={JSON.stringify(featuredThreads)}></script>
+
+  <script is:inline>
+    (function () {
+      const seedEl = document.getElementById('home-threads-seed');
+      const THREADS = seedEl ? JSON.parse(seedEl.textContent || '[]') : [];
+      const TONES = {
+        emerald: { stroke: '#10b981', fill: 'rgba(16,185,129,0.12)', badge: '#10b981' },
+        amber: { stroke: '#f59e0b', fill: 'rgba(245,158,11,0.12)', badge: '#f59e0b' },
+        crimson: { stroke: '#f43f5e', fill: 'rgba(244,63,94,0.14)', badge: '#f43f5e' },
+        cyan: { stroke: '#38bdf8', fill: 'rgba(56,189,248,0.11)', badge: '#38bdf8' },
+        indigo: { stroke: '#818cf8', fill: 'rgba(129,140,248,0.13)', badge: '#818cf8' },
+      };
+
+      function esc(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      let activeId = THREADS[0]?.id || '';
+      let activeNode = 'all';
+
+      function renderHomePreview() {
+        const t = THREADS.find((item) => item.id === activeId) || THREADS[0];
+        if (!t) return;
+
+        document.getElementById('home-thread-title').textContent = t.title;
+        document.getElementById('home-thread-author').textContent = `${t.author} · ${t.time}`;
+        document.getElementById('home-thread-summary').textContent = t.summary;
+        const link = document.getElementById('home-open-thread-link');
+        if (link) link.setAttribute('href', `/channels?thread=${encodeURIComponent(t.id)}`);
+
+        document.querySelectorAll('[data-home-thread]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-home-thread') === t.id);
+        });
+
+        const nodeMap = new Map(t.nodes.map((n) => [n.id, n]));
+        const edgesLayer = document.getElementById('home-edges-layer');
+        const nodesLayer = document.getElementById('home-nodes-layer');
+
+        if (edgesLayer) {
+          edgesLayer.innerHTML = t.edges
+            .map((e) => {
+              const from = nodeMap.get(e.from);
+              const to = nodeMap.get(e.to);
+              if (!from || !to) return '';
+              const x1 = from.x + from.w / 2;
+              const y1 = from.y + from.h / 2;
+              const x2 = to.x + to.w / 2;
+              const y2 = to.y + to.h / 2;
+              const mx = (x1 + x2) / 2;
+              const my = (y1 + y2) / 2;
+              return `<g>
+                <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${e.dashed ? '#f43f5e' : '#475569'}" stroke-width="1.75" ${e.dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="${e.dashed ? 'url(#home-arrow-risk)' : 'url(#home-arrow)'}" />
+                ${e.label ? `<rect x="${mx - 44}" y="${my - 10}" width="88" height="18" rx="4" fill="#0b0f17" stroke="#1f2b3e" /><text x="${mx}" y="${my + 3}" text-anchor="middle" fill="${e.dashed ? '#fda4af' : '#98a8c2'}" font-size="9.5" font-family="ui-monospace, Menlo, Consolas, monospace">${esc(e.label)}</text>` : ''}
+              </g>`;
+            })
+            .join('');
+        }
+
+        if (nodesLayer) {
+          nodesLayer.innerHTML = t.nodes
+            .map((n) => {
+              const st = TONES[n.tone] || TONES.cyan;
+              const pins = t.replies.filter((r) => r.pinNodeId === n.id).length;
+              const sel = activeNode === n.id;
+              return `<g class="diag-node ${sel ? 'is-selected' : ''}" data-home-node="${esc(n.id)}" role="button" tabindex="0">
+                <rect class="node-rect" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" fill="#111723" stroke="${sel ? '#818cf8' : st.stroke}" stroke-width="${sel ? '2.4' : '1.6'}" />
+                <rect x="${n.x + 1}" y="${n.y + 1}" width="${n.w - 2}" height="6" rx="4" fill="${st.fill}" />
+                <text x="${n.x + 12}" y="${n.y + 29}" fill="#e8eef8" font-size="12.5" font-weight="700" font-family="Inter, system-ui, sans-serif">${esc(n.label)}</text>
+                <text x="${n.x + 12}" y="${n.y + 49}" fill="#98a8c2" font-size="10.2" font-family="ui-monospace, Menlo, Consolas, monospace">${esc(n.sub)}</text>
+                ${pins > 0 ? `<rect x="${n.x + n.w - 42}" y="${n.y - 10}" width="38" height="19" rx="9" fill="${st.badge}" /><text x="${n.x + n.w - 23}" y="${n.y + 3}" text-anchor="middle" fill="#04100b" font-size="9.5" font-weight="700" font-family="ui-monospace, Menlo, Consolas, monospace">${pins} pin</text>` : ''}
+              </g>`;
+            })
+            .join('');
+        }
+
+        const chips = document.getElementById('home-node-chips');
+        if (chips) {
+          chips.innerHTML =
+            `<button type="button" class="btn sm ${activeNode === 'all' ? 'active' : ''}" data-home-node="all">All (${t.replies.length})</button>` +
+            t.nodes
+              .map((n) => {
+                const pins = t.replies.filter((r) => r.pinNodeId === n.id).length;
+                return `<button type="button" class="btn sm ${activeNode === n.id ? 'active' : ''}" data-home-node="${esc(n.id)}">${esc(n.label)} (${pins})</button>`;
+              })
+              .join('');
+        }
+
+        const pinPill = document.getElementById('home-pin-filter');
+        if (pinPill) {
+          if (activeNode === 'all') {
+            pinPill.textContent = 'All nodes';
+            pinPill.className = 'pill cyan';
+          } else {
+            const hit = nodeMap.get(activeNode);
+            pinPill.textContent = `Node: ${hit ? hit.label : activeNode}`;
+            pinPill.className = 'pill indigo';
+          }
+        }
+
+        const repliesList = document.getElementById('home-replies-list');
+        if (repliesList) {
+          const shown =
+            activeNode === 'all' ? t.replies : t.replies.filter((r) => r.pinNodeId === activeNode);
+          repliesList.innerHTML =
+            shown.length === 0
+              ? `<div class="callout">No critiques pinned to this node yet. <a href="/channels?thread=${encodeURIComponent(t.id)}">Add the first one in #${esc(t.channel)} →</a></div>`
+              : shown
+                  .map(
+                    (r) => `<article class="home-reply-item ${activeNode !== 'all' ? 'is-pin' : ''}">
+                      <div class="home-reply-top">
+                        <strong style="color: var(--text);">${esc(r.author)} <span style="color: var(--text-dim); font-weight: 400;">· ${esc(r.time)}</span></strong>
+                        <span class="pill ${esc(r.verdictTone)}">${esc(r.verdict)}</span>
+                      </div>
+                      ${r.pinLabel ? `<div style="margin-bottom: 0.35rem;"><span class="pill indigo">Pin: ${esc(r.pinLabel)}</span></div>` : ''}
+                      <p class="home-reply-body">${esc(r.body)}</p>
+                    </article>`
+                  )
+                  .join('');
+        }
+      }
+
+      document.addEventListener('click', (event) => {
+        const th = event.target.closest('[data-home-thread]');
+        if (th) {
+          activeId = th.getAttribute('data-home-thread') || activeId;
+          activeNode = 'all';
+          renderHomePreview();
+          return;
+        }
+        const nd = event.target.closest('[data-home-node]');
+        if (nd) {
+          const val = nd.getAttribute('data-home-node') || 'all';
+          activeNode = activeNode === val && val !== 'all' ? 'all' : val;
+          renderHomePreview();
+        }
+      });
+
+      renderHomePreview();
+    })();
+  </script>
 
   <script is:inline>
     const SCENARIOS = {

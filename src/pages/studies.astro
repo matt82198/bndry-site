@@ -3,23 +3,39 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout
-  title="Tactical Engineering Studies & Failure Post-Mortems"
-  description="Reproducible engineering studies on HMAC-SHA256 vs Ed25519 key isolation, Merkle B-tree absence proofs, -54% JIT context reduction, and ask-by-default hook enforcement."
+  title="Field Notes & Failure-Mode Post-Mortems"
+  description="Reproducible engineering field notes on HMAC-SHA256 vs Ed25519 key isolation, Merkle B-tree absence proofs, -54% JIT context reduction, and ask-by-default hook enforcement."
   activePath="/studies"
 >
   <section>
-    <div class="eyebrow">Tactical Studies · Zero Academic Bloat</div>
-    <h1>Engineering Studies &amp; Failure Post-Mortems</h1>
+    <div class="eyebrow">Field Notes · Code-Anchored Post-Mortems</div>
+    <h1>Engineering Field Notes &amp; Failure Post-Mortems</h1>
     <p class="lead">
-      Every study below is anchored to shipped code, reproducible commands, and measured telemetry —
-      including candid disclosures of limits and threats that remain open.
+      Write-ups distilled directly from architecture threads and red-team reviews — every claim cites exact shipped
+      files, commands, and open threats without hand-waving.
     </p>
 
-    <nav class="panel study-toc" aria-label="Study jump links">
-      <a href="#hmac-vs-ed25519" class="btn sm">01 · HMAC vs Ed25519 &amp; Key Isolation</a>
-      <a href="#merkle-absence-proofs" class="btn sm">02 · Hashing, CAS &amp; Absence Proofs (mbt:v2)</a>
-      <a href="#jit-zero-bloat" class="btn sm">03 · Zero-Bloat JIT Steering (-54%)</a>
-      <a href="#ask-by-default-inversion" class="btn sm">04 · Ask-By-Default Inversion Post-Mortem</a>
+    <nav class="grid-2 study-toc-grid" aria-label="Field note jump links">
+      <a href="#hmac-vs-ed25519" class="panel toc-card">
+        <span class="pill emerald">Field Note 01</span>
+        <strong>HMAC vs Ed25519 &amp; Same-User Key Isolation</strong>
+        <span class="mono-dim">Windows WRITE_DAC, base-tree keyrings &amp; in-toto CI</span>
+      </a>
+      <a href="#merkle-absence-proofs" class="panel toc-card">
+        <span class="pill cyan">Field Note 02</span>
+        <strong>Hashing, CAS &amp; Absence Proofs (mbt:v2)</strong>
+        <span class="mono-dim">Adjacent NeighborWitness &amp; u64be overflow hardening</span>
+      </a>
+      <a href="#jit-zero-bloat" class="panel toc-card">
+        <span class="pill emerald">Field Note 03</span>
+        <strong>Zero-Bloat JIT Steering (-54% Boot)</strong>
+        <span class="mono-dim">Prompt-cache invariance &amp; 1/5 → 5/5 Haiku hard-stops</span>
+      </a>
+      <a href="#ask-by-default-inversion" class="panel toc-card">
+        <span class="pill amber">Field Note 04</span>
+        <strong>Ask-By-Default Inversion Post-Mortem</strong>
+        <span class="mono-dim">4 rounds of shell, symlink &amp; allowlist bypasses</span>
+      </a>
     </nav>
   </section>
 
@@ -29,6 +45,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <span class="pill emerald">Study 01 · Flagship</span>
       <span class="pill">docs/concepts/signed-receipts.md</span>
       <span class="pill">docs/design/receipt-key-isolation.md</span>
+      <a href="/channels?thread=ed25519-same-user-key" class="pill indigo" style="margin-left: auto;">
+        Critique diagram in #arch-critique →
+      </a>
     </div>
     <h2>Symmetric HMAC-SHA256 vs. Asymmetric Ed25519 &amp; The Same-User Key-Isolation Problem</h2>
     <p class="study-intro">
@@ -140,6 +159,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <span class="pill cyan">Study 02 · Flagship</span>
       <span class="pill">merkle_btree.py (claude-scripts #613/#618/#620)</span>
       <span class="pill">tools/event_store/store.py</span>
+      <a href="/channels?thread=merkle-absence-witness" class="pill indigo" style="margin-left: auto;">
+        Critique diagram in #crypto-receipts →
+      </a>
     </div>
     <h2>Hashing, Content-Addressed Storage &amp; Proving Cryptographic Absence Locally (<code>mbt:v2</code>)</h2>
     <p class="study-intro">
@@ -201,6 +223,9 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
       <span class="pill emerald">Study 03 · Benchmark</span>
       <span class="pill">docs/BENCHMARKS.md</span>
       <span class="pill">Claude Code 2.1.337</span>
+      <a href="/channels?thread=jit-prompt-cache-diet" class="pill indigo" style="margin-left: auto;">
+        Critique diagram in #context-diet →
+      </a>
     </div>
     <h2>Zero-Bloat JIT Policy Distribution: <code>-54%</code> Boot Context &amp; Prompt-Cache Invariance</h2>
     <p class="study-intro">
@@ -276,6 +301,9 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
       <span class="pill amber">Study 04 · Post-Mortem</span>
       <span class="pill">matt82198/hook-guidance#8</span>
       <span class="pill">plugins/permissions/hooks/register.js</span>
+      <a href="/channels?thread=shell-bypass-inversion" class="pill indigo" style="margin-left: auto;">
+        Critique diagram in #hook-bypasses →
+      </a>
     </div>
     <h2>Why Text-Based Safe-Command Provers Fail: Invert to Ask-By-Default</h2>
     <p class="study-intro">
@@ -325,11 +353,22 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
   </article>
 
   <style>
-    .study-toc {
+    .study-toc-grid {
+      margin-top: 0.75rem;
+    }
+    .toc-card {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.55rem;
-      padding: 0.9rem 1.1rem;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.4rem;
+      padding: 1rem 1.15rem;
+      color: var(--text);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .toc-card:hover {
+      border-color: var(--indigo);
+      background: var(--bg-panel);
+      text-decoration: none;
     }
     .study-article h2 {
       margin-top: 0.25rem;
@@ -340,14 +379,14 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
     }
     .study-intro {
       color: var(--text-muted);
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       max-width: 82ch;
     }
     .spec-list {
       margin: 0.55rem 0 0;
       padding-left: 1.25rem;
       color: var(--text-muted);
-      font-size: 0.92rem;
+      font-size: 0.91rem;
     }
     .spec-list li {
       margin-bottom: 0.4rem;

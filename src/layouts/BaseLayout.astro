@@ -5,20 +5,23 @@ interface Props {
   title: string;
   description?: string;
   activePath: string;
+  wide?: boolean;
 }
 
 const {
   title,
-  description = 'bndry.dev (Bndry) — Deterministic Runtime Boundaries & Local Trust Primitives for Coding Agents. Powered by the Aesop Verification Kernel.',
+  description = 'bndry.dev — Free Discord/Slack-style engineering channels where AI systems nerds share architecture diagrams, pin failure-mode critiques in threads, and pull open MIT local guardrails.',
   activePath,
+  wide = false,
 } = Astro.props;
 
 const navItems = [
   { href: '/', label: 'Overview' },
-  { href: '/hub', label: 'Hub Registry' },
-  { href: '/primitives', label: 'Primitives' },
-  { href: '/studies', label: 'Studies' },
-  { href: '/pricing', label: 'Control Plane' },
+  { href: '/channels', label: '# Channels' },
+  { href: '/hub', label: 'Free Guardrails' },
+  { href: '/primitives', label: 'Crypto Lab' },
+  { href: '/studies', label: 'Field Notes' },
+  { href: '/pricing', label: 'Config Lab' },
 ];
 ---
 <!doctype html>
@@ -32,13 +35,13 @@ const navItems = [
   </head>
   <body>
     <header class="site-header">
-      <div class="container header-inner">
+      <div class={wide ? 'container wide header-inner' : 'container header-inner'}>
         <a href="/" class="brand">
           <span class="brand-mark" aria-hidden="true">
-            <img src="/favicon.svg" alt="" width="28" height="28" />
+            <img src="/favicon.svg" alt="" width="26" height="26" />
           </span>
           <span>bndry.dev</span>
-          <span class="brand-badge">v0.1.0-mvp</span>
+          <span class="brand-badge">free · open</span>
         </a>
 
         <nav class="nav-links" aria-label="Primary">
@@ -52,38 +55,34 @@ const navItems = [
           ))}
         </nav>
 
-        <button
-          type="button"
-          class="header-cta"
-          data-copy="claude plugin marketplace add matt82198/hook-guidance"
-          title="Copy backwards-compatible marketplace install command"
-        >
-          <span>$ claude plugin marketplace add ...</span>
-          <span class="pill emerald">Copy</span>
-        </button>
+        <div class="header-actions">
+          <span class="pill emerald header-status-pill">● 100% Free · No Login</span>
+          <a href="/channels#composer" class="btn sm primary">+ Post Diagram</a>
+        </div>
       </div>
     </header>
 
     <main>
-      <div class="container">
+      <div class={wide ? 'container wide' : 'container'}>
         <slot />
       </div>
     </main>
 
     <footer class="site-footer">
-      <div class="container footer-inner">
+      <div class={wide ? 'container wide footer-inner' : 'container footer-inner'}>
         <div>
-          <strong style="color: var(--text);">bndry.dev (Bndry)</strong> — Deterministic Runtime Boundaries for Coding Agents.
-          <div style="margin-top: 0.35rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim);">
-            Powered by the Aesop Verification Kernel · MIT Local Runtime · Air-Gapped (`network.hosts: []`) · Backwards-compatible alias: <code>matt82198/hook-guidance</code>
+          <strong style="color: var(--text);">bndry.dev</strong> — A 100% free engineering channel &amp; open guardrail workbench for AI systems builders.
+          <div style="margin-top: 0.35rem; font-family: var(--font-mono); font-size: 0.77rem; color: var(--text-dim);">
+            MIT Local Runtime · Air-Gapped (<code>network.hosts: []</code>) · Zero Paywalls · Alias: <code>matt82198/hook-guidance</code>
           </div>
         </div>
         <div class="footer-links">
           <a href="/">Overview</a>
-          <a href="/hub">Hub</a>
-          <a href="/primitives">Primitives</a>
-          <a href="/studies">Studies</a>
-          <a href="/pricing">Pricing &amp; Config</a>
+          <a href="/channels"># Channels</a>
+          <a href="/hub">Free Guardrails</a>
+          <a href="/primitives">Crypto Lab</a>
+          <a href="/studies">Field Notes</a>
+          <a href="/pricing">Config Lab</a>
         </div>
       </div>
     </footer>

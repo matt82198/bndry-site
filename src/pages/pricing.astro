@@ -3,85 +3,91 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout
-  title="Open-Source Core vs. Managed Control Plane"
-  description="Transparent MIT local edge vs Team and Enterprise control plane pricing, plus an interactive managed-settings.json fail-closed policy bundle generator."
+  title="100% Free Charter & managed-settings.json Config Lab"
+  description="bndry.dev is 100% free ($0 forever, MIT local guardrails, air-gapped defaults) — plus an interactive fail-closed managed-settings.json config builder."
   activePath="/pricing"
 >
   <section>
-    <div class="eyebrow">Transparent Open-Core Model</div>
-    <h1>Local Primitives Free Forever. Monetize Org-Wide Governance.</h1>
+    <div class="eyebrow">100% Free Open Engineering Charter · Zero Sales Pitch</div>
+    <h1>Why bndry.dev Is 100% Free ($0 Forever)</h1>
     <p class="lead">
-      Developers should never pay a toll or send telemetry to run deterministic guardrails locally.
-      Organizations pay only when they need centralized <code>allowManagedHooksOnly</code> policy sync,
-      signed audit ledgers, and cross-harness compliance reporting.
+      No pricing tiers, no paywalled channels, no telemetry beacons, and no sales demos.
+      <strong>bndry.dev</strong> is a free community space for AI systems nerds to critique architecture diagrams in
+      threads and share MIT local guardrails that run completely offline.
     </p>
 
-    <div class="grid-3" style="margin-top: 1.5rem;">
-      <article class="panel tier-card">
+    <div class="grid-3" style="margin-top: 1.4rem;">
+      <article class="panel card-flex charter-card">
         <div class="badge-row" style="margin-bottom: 0.6rem;">
-          <span class="pill emerald">MIT · Air-Gapped</span>
+          <span class="pill indigo">$0 · Open Channels</span>
         </div>
-        <h2>Open-Source Edge</h2>
-        <div class="tier-price">$0 <span>/ forever</span></div>
-        <p class="tier-desc">
-          Full local two-plane runtime guardrails and local cryptographic verification on your own machine or CI.
+        <h2>Diagram &amp; Thread Channels</h2>
+        <div class="charter-price">$0 <span>/ no login walls</span></div>
+        <p class="charter-desc">
+          Share multi-agent topologies, click nodes to pin failure modes, and export clean Mermaid graphs straight into
+          your RFCs or PRs.
         </p>
-        <ul class="tier-list">
+        <ul class="charter-list">
+          <li>5 focused channels (<code>#arch-critique</code>, <code>#hook-bypasses</code>, <code>#crypto-receipts</code>, <code>#context-diet</code>, <code>#show-your-harness</code>)</li>
+          <li>Node-pinned failure-mode threads with code snippets</li>
+          <li>Instant browser diagram composer + Mermaid export</li>
+          <li>Zero ads, zero sponsored rankings, zero dark patterns</li>
+        </ul>
+        <div class="card-footer">
+          <a href="/channels" class="btn primary" style="width: 100%;">Open #arch-critique Channels →</a>
+        </div>
+      </article>
+
+      <article class="panel card-flex charter-card charter-highlight">
+        <div class="badge-row" style="margin-bottom: 0.6rem;">
+          <span class="pill emerald">$0 · MIT Local Guardrails</span>
+        </div>
+        <h2>Zero-Dep Local Runtime</h2>
+        <div class="charter-price">$0 <span>/ MIT · air-gapped</span></div>
+        <p class="charter-desc">
+          Every hook and verifier runs on your own machine or CI with zero outbound network calls and strict
+          <code>&lt; 5 ms</code> runtime hook latency.
+        </p>
+        <ul class="charter-list">
           <li><code>@bndry/permissions</code>, <code>@bndry/steering</code>, <code>@bndry/maps</code> (MIT)</li>
-          <li><code>network.hosts: []</code> — zero outbound calls, zero telemetry</li>
-          <li>Local Ed25519 receipt signing &amp; <code>mbt:v2</code> Merkle absence proofs</li>
-          <li>Self-hosted <code>managed-settings.json</code> fail-closed hardening</li>
-          <li>Community rule-pack PRs with executable test gates</li>
+          <li><code>network.hosts: []</code> — zero cloud calls, zero telemetry</li>
+          <li>Local Ed25519 receipt verification &amp; <code>mbt:v2</code> Merkle absence proofs</li>
+          <li>Community bypass PRs gated by reproducible tests</li>
         </ul>
-        <a href="/hub" class="btn primary" style="margin-top: auto;">Install Free Local Hub →</a>
+        <div class="card-footer">
+          <a href="/hub" class="btn" style="width: 100%;">Browse Free Guardrail Hub →</a>
+        </div>
       </article>
 
-      <article class="panel tier-card tier-featured">
+      <article class="panel card-flex charter-card">
         <div class="badge-row" style="margin-bottom: 0.6rem;">
-          <span class="pill cyan">Control Plane · Beta</span>
+          <span class="pill cyan">$0 · Self-Hosted Hardening</span>
         </div>
-        <h2>Team</h2>
-        <div class="tier-price">$29 <span>/ seat / mo (planned)</span></div>
-        <p class="tier-desc">
-          Centralized policy distribution and verifiable audit trails across engineering teams without slowing lanes down.
+        <h2>Drop-In Hardening Configs</h2>
+        <div class="charter-price">$0 <span>/ copy &amp; self-host</span></div>
+        <p class="charter-desc">
+          Even multi-engineer hardening controls — <code>allowManagedHooksOnly</code>, <code>onFailure: "block"</code>,
+          and narrow safe allowlists — are free to generate below.
         </p>
-        <ul class="tier-list">
-          <li>Signed org policy bundle sync (<code>allowManagedHooksOnly: true</code>)</li>
-          <li>Hosted Ed25519 + GitHub <code>in-toto</code> v1 receipt ledger &amp; search</li>
-          <li>Cross-harness policy parity: Claude Code, Codex, AGY, Cursor</li>
-          <li>Automated bypass-attempt alerts &amp; token-burn ceiling dashboards</li>
-          <li>Private team rule-pack registry with CI <code>&lt; 5 ms</code> budget checks</li>
+        <ul class="charter-list">
+          <li>Fail-closed <code>managed-settings.json</code> bundle builder below</li>
+          <li>Explicit never-auto-allow floors for deploys, deletes, and secrets</li>
+          <li>Base-tree pinned keyring patterns for GitHub Actions</li>
+          <li>Transparent threat models documenting open T1–T4 limits</li>
         </ul>
-        <a href="#policy-generator" class="btn" style="margin-top: auto;">Generate Starter Config ↓</a>
-      </article>
-
-      <article class="panel tier-card">
-        <div class="badge-row" style="margin-bottom: 0.6rem;">
-          <span class="pill amber">Compliance · Custom</span>
+        <div class="card-footer">
+          <a href="#policy-generator" class="btn" style="width: 100%;">Build managed-settings.json ↓</a>
         </div>
-        <h2>Enterprise</h2>
-        <div class="tier-price">Custom <span>/ VPC or Self-Hosted</span></div>
-        <p class="tier-desc">
-          Strict data-residency boundaries, hardware-backed signing keys, and SOC 2 / ISO cryptographic audit exports.
-        </p>
-        <ul class="tier-list">
-          <li>PrivateLink / air-gapped VPC control plane deployment</li>
-          <li>Per-seat KMS / HSM Ed25519 key rotation &amp; base-tree keyring attestation</li>
-          <li>Multi-family decoupled PR review enforcement (<code>producer != grader</code>)</li>
-          <li>Immutable Merkle-anchored compliance exports proving forbidden-path absence</li>
-          <li>Dedicated SLA &amp; custom harness adapters</li>
-        </ul>
-        <a href="/studies#hmac-vs-ed25519" class="btn" style="margin-top: auto;">Review Security Threat Model →</a>
       </article>
     </div>
   </section>
 
   <!-- Interactive managed-settings.json Policy Bundle Generator -->
   <section class="section" id="policy-generator">
-    <div class="eyebrow">Interactive Hardening Utility</div>
+    <div class="eyebrow">Interactive Config Lab · Free Local Utility</div>
     <h2>Generate a Fail-Closed <code>managed-settings.json</code> Policy Bundle</h2>
     <p class="lead">
-      Toggle the exact enterprise controls below to generate a drop-in, zero-bloat configuration pairing
+      Toggle the exact local hardening controls below to generate a drop-in configuration pairing free
       <code>bndry.dev</code> plugins with <code>"onFailure": "block"</code> and
       <code>"allowManagedHooksOnly": true</code>.
     </p>
@@ -94,7 +100,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <input type="checkbox" id="opt-managed-only" checked />
             <span>
               <strong><code>allowManagedHooksOnly: true</code></strong>
-              <small>Ignore unmanaged user/repo hook overrides; run only org-approved boundaries.</small>
+              <small>Ignore unmanaged user/repo hook overrides; run only approved local boundaries.</small>
             </span>
           </label>
           <label class="chk-row">
@@ -107,7 +113,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <label class="chk-row">
             <input type="checkbox" id="opt-plugins" checked />
             <span>
-              <strong>Enable Two-Plane Hub Plugins</strong>
+              <strong>Enable Free Hub Plugins</strong>
               <small>Bundle <code>permissions@hook-guidance</code>, <code>hook-guidance@hook-guidance</code>, and <code>maps@hook-guidance</code>.</small>
             </span>
           </label>
@@ -128,79 +134,78 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
 
         <div>
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
-            <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);">
-              managed-settings.json (preview)
-            </span>
-            <button type="button" id="cfg-copy-btn" class="btn sm primary" data-copy="">
-              Copy JSON
-            </button>
+          <div class="code-window tall" style="margin-top: 0;">
+            <div class="code-window-bar">
+              <span class="code-window-dots"><i></i><i></i><i></i></span>
+              <span>managed-settings.json</span>
+              <button type="button" id="cfg-copy-btn" class="btn sm primary" data-copy="">
+                Copy JSON
+              </button>
+            </div>
+            <pre style="max-height: 440px;"><code id="cfg-output"></code></pre>
           </div>
-          <pre><code id="cfg-output"></code></pre>
         </div>
       </div>
     </div>
   </section>
 
   <style>
-    .tier-card {
-      display: flex;
-      flex-direction: column;
+    .charter-highlight {
+      border-color: rgba(16, 185, 129, 0.45);
+      box-shadow: inset 0 1px 0 rgba(16, 185, 129, 0.14);
     }
-    .tier-featured {
-      border-color: var(--cyan);
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
-    }
-    .tier-price {
+    .charter-price {
       font-family: var(--font-mono);
-      font-size: 2rem;
+      font-size: 1.85rem;
       font-weight: 700;
-      margin: 0.35rem 0 0.6rem;
+      margin: 0.25rem 0 0.55rem;
+      font-variant-numeric: tabular-nums;
     }
-    .tier-price span {
-      font-size: 0.85rem;
+    .charter-price span {
+      font-size: 0.82rem;
       font-weight: 400;
       color: var(--text-muted);
     }
-    .tier-desc {
-      font-size: 0.9rem;
+    .charter-desc {
+      font-size: 0.89rem;
       color: var(--text-muted);
-      margin: 0 0 0.9rem;
+      margin: 0 0 0.85rem;
     }
-    .tier-list {
-      margin: 0 0 1.25rem;
+    .charter-list {
+      margin: 0;
       padding-left: 1.15rem;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--text-muted);
     }
-    .tier-list li {
-      margin-bottom: 0.45rem;
+    .charter-list li {
+      margin-bottom: 0.42rem;
     }
     .gen-controls {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 0.72rem;
     }
     .chk-row {
       display: flex;
       align-items: flex-start;
       gap: 0.65rem;
-      background: rgba(8, 11, 16, 0.55);
+      background: rgba(8, 11, 17, 0.55);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 0.7rem 0.85rem;
+      padding: 0.68rem 0.82rem;
       cursor: pointer;
     }
     .chk-row input {
-      margin-top: 0.25rem;
+      margin-top: 0.22rem;
       accent-color: var(--emerald);
       width: 16px;
       height: 16px;
+      flex-shrink: 0;
     }
     .chk-row small {
       display: block;
       color: var(--text-muted);
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       margin-top: 0.15rem;
     }
   </style>
