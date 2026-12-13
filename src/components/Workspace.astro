@@ -1,0 +1,145 @@
+---
+import seed from '../data/threads.json';
+import { diagram, icon, mermaid } from '../scripts/diagram.js';
+import { directory, channelList, threadList, metadata, answers, byline } from '../scripts/discussion.js';
+import { kinds } from '../scripts/forum.js';
+import '../styles/workspace.css';
+
+const { home = false } = Astro.props;
+// A static page has no browser identity. Only render public examples at build time.
+const channels = seed.channels.filter(c => c.visibility === 'public');
+const threads = seed.threads.filter(t => channels.some(c => c.id === t.channel));
+const channel = channels[0];
+const questions = threads.filter(t => t.channel === channel.id);
+const thread = questions[0];
+---
+{home ? (
+  <section id="home-channel-preview">
+    <div class="channel-heading">
+      <h1>Channels</h1>
+      <button class="btn primary" data-open="create">Create channel</button>
+    </div>
+    <p class="intro">When you’ve reached the limit of what your tools can tell you, ask another developer.</p>
+    <div class="tools">
+      <div class="tabs" role="group" aria-label="Channel visibility">
+        <button aria-pressed="true" data-scope="all">All channels</button>
+        <button aria-pressed="false" data-scope="private">Private</button>
+      </div>
+      <label class="search">
+        <Fragment set:html={icon('search', 17)} />
+        <input type="search" id="search" aria-label="Search channels and questions" placeholder="Search channels and questions" />
+      </label>
+    </div>
+    <div id="directory" set:html={directory({channels, threads})}></div>
+  </section>
+) : (
+  <section id="workspace">
+    <div class="channel-heading">
+      <h1 id="channel-name">#{channel.name}</h1>
+      <button class="btn primary" data-open="composer">Ask question</button>
+    </div>
+    <p id="channel-topic" class="intro">{channel.topic}</p>
+    <div id="membership" hidden>
+      <strong>Private</strong>
+      <span>Members</span>
+      <ul id="members"></ul>
+      <button class="btn sm" data-open="invite">Invite users</button>
+    </div>
+    <div class="workspace-shell">
+      <aside class="rail">
+        <div class="pane-heading"><h2>Questions</h2><span id="question-count">{questions.length}</span></div>
+        <div id="ws-thread-list" set:html={threadList(questions, thread)}></div>
+        <select id="switch-thread" aria-label="Switch question"></select>
+        <details class="channel-list">
+          <summary>Switch channel</summary>
+          <div id="channel-links" set:html={channelList(channels)}></div>
+        </details>
+        <button class="btn sm" data-open="create">Create channel</button>
+      </aside>
+      <div class="stage">
+        <p id="no-questions" class="empty" hidden>There are no questions yet. Ask the first one above.</p>
+        <article id="question">
+          <div class="subline">
+            <span id="question-meta" set:html={metadata(thread)}></span>
+            <button id="copy-link" data-copy="" aria-live="polite">Copy link</button>
+          </div>
+          <h2 id="question-title">{thread.title}</h2>
+          <div class="subline" id="byline" set:html={byline(thread)}></div>
+          <p id="question-body">{thread.summary}</p>
+          <details class="drawing">
+            <summary>System diagram</summary>
+            <div class="viewport" tabindex="0" aria-label="Scrollable diagram">
+              <svg id="diagram-svg" viewBox="0 0 800 420" class="diagram-svg" role="group"
+                aria-label="Select a node to filter answers" set:html={diagram(thread)}></svg>
+            </div>
+            <div class="canvas-tools">
+              <div class="zoom">
+                <button aria-label="Zoom out" data-zoom="-1">−</button>
+                <button aria-label="Reset zoom" data-zoom="0">100%</button>
+                <button aria-label="Zoom in" data-zoom="1">+</button>
+              </div>
+              <button id="copy-mermaid-btn" data-copy={mermaid(thread)} aria-live="polite">Copy Mermaid</button>
+            </div>
+          </details>
+          <div class="pane-heading">
+            <h3>Answers <span id="thread-count-label" aria-live="polite">{thread.replies.length}</span></h3>
+            <select aria-label="Filter answers by node" id="node-select"><option value="">All nodes</option></select>
+          </div>
+          <div id="thread-replies-list" class="replies" set:html={answers(thread.replies)}></div>
+          <form id="thread-reply-form">
+            <label for="reply-body">Your answer</label>
+            <textarea id="reply-body" name="body" rows="3" required maxlength="8000" placeholder="Explain what you’d try and why."></textarea>
+            <div class="actions">
+              <select aria-label="Pin answer to node" id="reply-pin-node" name="pin"><option value="">General answer</option></select>
+              <button class="btn primary" type="submit">Post answer</button>
+            </div>
+            <output role="status"></output>
+          </form>
+        </article>
+      </div>
+    </div>
+  </section>
+  <dialog id="invite" aria-labelledby="invite-title">
+    <form>
+      <h2 id="invite-title">Invite users</h2>
+      <label>Handle or email<input name="identity" placeholder="@handle or name@example.org" maxlength="128" required autofocus /></label>
+      <p>Add a member in this browser. No email will be sent.</p>
+      <output role="alert"></output>
+      <div class="actions"><button type="button" data-cancel>Cancel</button><button class="btn primary">Invite</button></div>
+    </form>
+  </dialog>
+  <dialog id="composer" aria-labelledby="ask-title">
+    <form id="diagram-composer-form">
+      <h2 id="ask-title">Ask question</h2>
+      <label>Title<input name="title" maxlength="160" required autofocus placeholder="What do you need help with?" /></label>
+      <label>Kind<select name="kind">{kinds.map(kind => <option>{kind}</option>)}</select></label>
+      <label>Question<textarea name="body" rows="5" maxlength="8000" required placeholder="What happened? What have you tried?"></textarea></label>
+      <details>
+        <summary>Attach a diagram (optional)</summary>
+        <label>Connections<textarea id="composer-edges" name="edges" rows="3" maxlength="1500" placeholder="[Client] -> [Server] : request"></textarea></label>
+        <p>Use one connection per line and up to six nodes. Use --&gt; for a dashed line.</p>
+      </details>
+      <output role="alert"></output>
+      <div class="actions"><button type="button" data-cancel>Cancel</button><button class="btn primary">Post question</button></div>
+    </form>
+  </dialog>
+)}
+<dialog id="create" aria-labelledby="create-title">
+  <form>
+    <h2 id="create-title">Create channel</h2>
+    <label>Name<input name="name" maxlength="40" placeholder="build-tools" required autofocus /></label>
+    <label>Description<textarea name="description" rows="3" maxlength="200" required placeholder="What belongs in this channel?"></textarea></label>
+    <label>Visibility<select name="visibility">
+      <option value="public">Public — everyone</option>
+      <option value="private">Private — members only</option>
+    </select></label>
+    <p>Private channels are filtered by demo user. Avoid posting sensitive information.</p>
+    <output role="alert"></output>
+    <div class="actions"><button type="button" data-cancel>Cancel</button><button class="btn primary">Create channel</button></div>
+  </form>
+</dialog>
+<p class="local-info" role="status">Local demo. Changes stay in this browser. Switch the current user to see different private channels.</p>
+<noscript>Enable JavaScript to switch channels, invite members and post questions.</noscript>
+<script>
+  import '../scripts/workspace.js';
+</script>

@@ -122,29 +122,53 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
     }
   });
 
-  it('home page (/) embeds interactive #arch-critique diagram preview plus Two-Plane trace & receipt simulator', () => {
-    const html = readDistHtml(EXPECTED_ROUTES[0].file);
-    for (const token of ['id="home-channel-preview"', 'data-home-thread', 'id="home-diagram-svg"', '100% Free']) {
-      assert.ok(html.includes(token), `Missing community diagram preview token "${token}" on /`);
+  it('leads with direct channel links and keeps the labs out of primary navigation', () => {
+    const home = readDistHtml(EXPECTED_ROUTES[0].file);
+    assert.match(home, /<h1[^>]*>Channels<\/h1>/);
+    for (const token of ['id="home-channel-preview"', 'data-home-thread', '100% Free']) {
+      assert.ok(home.includes(token), 'Missing directory element ' + token);
     }
+    for (const { file } of EXPECTED_ROUTES) {
+      const html = readDistHtml(file);
+      const nav = html.match(/<nav[^>]*aria-label="Primary"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+      assert.deepEqual(Array.from(nav.matchAll(/href="([^"]+)"/g), m => m[1]), ['/'], 'Channels must lead back to the directory');
+      assert.match(nav, />Channels<\/a>/);
+      for (const route of EXPECTED_ROUTES.slice(2)) {
+        assert.ok(html.split('<footer')[1].includes(`href="${route.route}"`));
+      }
+    }
+    for (const { file } of EXPECTED_ROUTES.slice(0, 2)) {
+      const html = readDistHtml(file);
+      for (const channel of seed.channels) {
+        if (channel.visibility === 'private') assert.ok(!html.includes(channel.id));
+        else assert.ok(html.includes(`href="/channels?channel=${channel.id}"`), channel.id);
+      }
+      for (const token of ['Current user', 'Create channel', 'name="name"', 'name="description"',
+        'name="visibility"', 'value="private"', 'value="public"']) assert.ok(html.includes(token), token);
+    }
+    assert.doesNotMatch(home, /data-scenario|New diagram|Guardrail simulator/);
+  });
+
+  it('keeps the trace and receipt simulator with its supporting studies', () => {
+    const html = readDistHtml(EXPECTED_ROUTES[4].file);
     for (const scenario of ['shell-bypass', 'symlink-dot-escape', 'interpreter-poisoning', 'clean-exact-git']) {
       assert.ok(
         html.includes(`data-scenario="${scenario}"`),
-        `Missing data-scenario="${scenario}" control on /`
+        `Missing data-scenario="${scenario}" control on /studies`
       );
     }
     for (const tamper of ['valid-ed25519', 'mutate-exit-code', 'unregistered-head-key', 'symmetric-hmac-forge']) {
       assert.ok(
         html.includes(`data-tamper="${tamper}"`),
-        `Missing data-tamper="${tamper}" control on /`
+        `Missing data-tamper="${tamper}" control on /studies`
       );
     }
     for (const token of ['-54%', '20,916 B', '9,544 B', 'onFailure', 'allowManagedHooksOnly']) {
-      assert.ok(html.includes(token), `Missing verified metric/control token "${token}" on /`);
+      assert.ok(html.includes(token), `Missing verified metric/control token "${token}" on /studies`);
     }
   });
 
-  it('channels page (/channels) renders all 5 channels, interactive SVG diagram, node-pinned threads, and diagram composer', () => {
+  it('channels page (/channels) retains all 5 original channels, interactive SVG diagram, node-pinned threads, and diagram composer', () => {
     const html = readDistHtml(EXPECTED_ROUTES[1].file);
     for (const ch of ['arch-critique', 'hook-bypasses', 'crypto-receipts', 'context-diet', 'show-your-harness']) {
       assert.ok(
@@ -154,7 +178,9 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
     }
     for (const token of [
       'id="diagram-svg"',
-      'data-node-id',
+      'Ask question', 'Invite', 'Members', 'name="identity"',
+      'name="title"', 'name="body"', 'name="kind"', 'Post answer',
+      'data-node-id', '<option value="">All nodes</option>',
       'id="thread-replies-list"',
       'id="thread-reply-form"',
       'id="reply-pin-node"',
@@ -257,5 +283,114 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
         );
       }
     }
+  });
+});
+
+const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/threads.json'), 'utf8'));
+const memory = () => {
+  const map = new Map();
+  return { getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) };
+};
+async function forum(storage) {
+  const { openForum } = await import('../src/scripts/forum.js');
+  return openForum(seed, storage);
+}
+
+describe('local channel membership and questions', () => {
+  it('seeds real questions, open problems and answers across all four kinds', () => {
+    assert.deepEqual(new Set(seed.threads.map(t => t.kind)), new Set(['Unsolved', 'Theory', 'R&D', 'Starter']));
+    assert.deepEqual(new Set(seed.threads.map(t => t.status)), new Set(['Open', 'Answered']));
+    for (const t of seed.threads) {
+      assert.ok(t.title.endsWith('?') && t.summary.trim() && t.author);
+      assert.ok(seed.channels.some(c => c.id === t.channel));
+      if (t.status === 'Answered') assert.ok(t.replies.some(r => r.body.trim()));
+    }
+  });
+
+  it('persists new channels and the creator, and rejects duplicates and invalid fields', async () => {
+    const storage = memory();
+    const app = await forum(storage);
+    const input = { name: 'Build farm', description: 'Compiler issues', visibility: 'public' };
+    const channel = app.createChannel(input);
+    assert.equal(channel.name, 'build-farm');
+    assert.equal(channel.topic, input.description);
+    assert.deepEqual(channel.members, [app.view().currentUser]);
+    for (const change of [{ name: '#BUILD-farm' }, { name: '  ' }, { description: ' ' }, { visibility: 'everyone' }]) {
+      assert.throws(() => app.createChannel({ ...input, ...change }));
+    }
+    app.switchUser('@leo');
+    const reloaded = (await forum(storage)).view();
+    assert.equal(reloaded.currentUser, '@leo');
+    assert.deepEqual(reloaded.channels.find(c => c.id === channel.id), channel);
+  });
+
+  it('omits private channels and their threads, including on reload and direct writes', async () => {
+    const storage = memory();
+    const app = await forum(storage);
+    const before = app.view();
+    assert.equal(before.currentUser, '@mira');
+    const mine = seed.channels.find(c => c.visibility === 'private' && c.members.includes('@mira'));
+    assert.ok(before.channels.some(c => c.id === mine.id));
+    assert.ok(seed.channels.some(c => c.visibility === 'private' &&
+      !before.channels.some(v => v.id === c.id)));
+    const c = app.createChannel({ name: 'bench', description: 'Test logs', visibility: 'private' });
+    const input = { title: 'Which baseline?', body: 'Need a control.', kind: 'R&D' };
+    const t = app.ask(c.id, input);
+    app.switchUser('@leo');
+    const other = await forum(storage);
+    assert.ok(!other.view().channels.some(x => [c.id, mine.id].includes(x.id)));
+    assert.ok(!other.view().threads.some(x => [c.id, mine.id].includes(x.channel)));
+    assert.throws(() => other.ask(c.id, input));
+    assert.throws(() => other.answer(t.id, 'A guess'));
+    assert.throws(() => other.invite(c.id, '@leo'));
+  });
+
+  it('invites by handle or email once, restoring access and answers after reload', async () => {
+    const storage = memory();
+    const app = await forum(storage);
+    const c = app.createChannel({ name: 'lab', description: 'Writeups', visibility: 'private' });
+    const input = { title: 'Which sample?', body: 'Two traces', kind: 'Theory' };
+    assert.throws(() => app.ask(c.id, { ...input, title: ' ' }));
+    assert.throws(() => app.ask(c.id, { ...input, kind: 'Other' }));
+    const t = app.ask(c.id, input);
+    assert.equal(t.status, 'Open');
+    assert.equal(t.summary, input.body);
+    assert.equal(t.author, '@mira');
+    app.invite(c.id, ' @Leo ');
+    app.invite(c.id, 'Dev+lab@example.org');
+    for (const bad of ['@leo', 'dev+lab@example.org', '@', 'two words', 'bad@']) {
+      assert.throws(() => app.invite(c.id, bad));
+    }
+    app.switchUser('@leo');
+    const member = await forum(storage);
+    assert.deepEqual(member.view().channels.find(v => v.id === c.id).members,
+      ['@mira', '@leo', 'dev+lab@example.org']);
+    assert.throws(() => member.answer(t.id, '  '));
+    member.answer(t.id, 'Use the first trace.');
+    const updated = (await forum(storage)).view().threads.find(v => v.id === t.id);
+    assert.equal(updated.status, 'Answered');
+    assert.equal(updated.replies[0].author, '@leo');
+    assert.equal(updated.replies[0].body, 'Use the first trace.');
+  });
+
+  it('keeps previously saved diagrams and replies through a user switch', async () => {
+    const storage = memory();
+    const diagram = { ...seed.threads[0], id: 'custom-12', channel: 'arch-critique', replies: [] };
+    delete diagram.kind;
+    delete diagram.status;
+    storage.setItem('bndry_v2_custom_threads', JSON.stringify([diagram]));
+    storage.setItem('bndry_v2_replies', JSON.stringify({ [diagram.id]: [{ author: '@jo', body: 'Trace this.' }] }));
+    (await forum(storage)).switchUser('@leo');
+    const item = (await forum(storage)).view().threads.find(t => t.id === diagram.id);
+    assert.deepEqual(item.nodes, diagram.nodes);
+    assert.equal(item.status, 'Answered');
+    assert.equal(item.replies[0].body, 'Trace this.');
+  });
+
+  it('keeps seed data intact when storage fails', async () => {
+    const app = await forum({ getItem: () => '{', setItem() { throw Error('Full'); } });
+    const before = structuredClone(app.view());
+    assert.throws(() => app.createChannel({name:'lost', description:'test', visibility:'public'}));
+    assert.deepEqual(app.view(), before);
   });
 });

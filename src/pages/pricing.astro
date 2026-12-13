@@ -3,99 +3,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout
-  title="100% Free Charter & managed-settings.json Config Lab"
-  description="bndry.dev is 100% free ($0 forever, MIT local guardrails, air-gapped defaults) — plus an interactive fail-closed managed-settings.json config builder."
+  title="Config lab"
+  description="Generate a local managed-settings.json file and inspect the resulting hook and permission settings."
   activePath="/pricing"
 >
-  <section>
-    <div class="eyebrow">100% Free Open Engineering Charter · Zero Sales Pitch</div>
-    <h1>Why bndry.dev Is 100% Free ($0 Forever)</h1>
-    <p class="lead">
-      No pricing tiers, no paywalled channels, no telemetry beacons, and no sales demos.
-      <strong>bndry.dev</strong> is a free community space for AI systems nerds to critique architecture diagrams in
-      threads and share MIT local guardrails that run completely offline.
-    </p>
-
-    <div class="grid-3" style="margin-top: 1.4rem;">
-      <article class="panel card-flex charter-card">
-        <div class="badge-row" style="margin-bottom: 0.6rem;">
-          <span class="pill indigo">$0 · Open Channels</span>
-        </div>
-        <h2>Diagram &amp; Thread Channels</h2>
-        <div class="charter-price">$0 <span>/ no login walls</span></div>
-        <p class="charter-desc">
-          Share multi-agent topologies, click nodes to pin failure modes, and export clean Mermaid graphs straight into
-          your RFCs or PRs.
-        </p>
-        <ul class="charter-list">
-          <li>5 focused channels (<code>#arch-critique</code>, <code>#hook-bypasses</code>, <code>#crypto-receipts</code>, <code>#context-diet</code>, <code>#show-your-harness</code>)</li>
-          <li>Node-pinned failure-mode threads with code snippets</li>
-          <li>Instant browser diagram composer + Mermaid export</li>
-          <li>Zero ads, zero sponsored rankings, zero dark patterns</li>
-        </ul>
-        <div class="card-footer">
-          <a href="/channels" class="btn primary" style="width: 100%;">Open #arch-critique Channels →</a>
-        </div>
-      </article>
-
-      <article class="panel card-flex charter-card charter-highlight">
-        <div class="badge-row" style="margin-bottom: 0.6rem;">
-          <span class="pill emerald">$0 · MIT Local Guardrails</span>
-        </div>
-        <h2>Zero-Dep Local Runtime</h2>
-        <div class="charter-price">$0 <span>/ MIT · air-gapped</span></div>
-        <p class="charter-desc">
-          Every hook and verifier runs on your own machine or CI with zero outbound network calls and strict
-          <code>&lt; 5 ms</code> runtime hook latency.
-        </p>
-        <ul class="charter-list">
-          <li><code>@bndry/permissions</code>, <code>@bndry/steering</code>, <code>@bndry/maps</code> (MIT)</li>
-          <li><code>network.hosts: []</code> — zero cloud calls, zero telemetry</li>
-          <li>Local Ed25519 receipt verification &amp; <code>mbt:v2</code> Merkle absence proofs</li>
-          <li>Community bypass PRs gated by reproducible tests</li>
-        </ul>
-        <div class="card-footer">
-          <a href="/hub" class="btn" style="width: 100%;">Browse Free Guardrail Hub →</a>
-        </div>
-      </article>
-
-      <article class="panel card-flex charter-card">
-        <div class="badge-row" style="margin-bottom: 0.6rem;">
-          <span class="pill cyan">$0 · Self-Hosted Hardening</span>
-        </div>
-        <h2>Drop-In Hardening Configs</h2>
-        <div class="charter-price">$0 <span>/ copy &amp; self-host</span></div>
-        <p class="charter-desc">
-          Even multi-engineer hardening controls — <code>allowManagedHooksOnly</code>, <code>onFailure: "block"</code>,
-          and narrow safe allowlists — are free to generate below.
-        </p>
-        <ul class="charter-list">
-          <li>Fail-closed <code>managed-settings.json</code> bundle builder below</li>
-          <li>Explicit never-auto-allow floors for deploys, deletes, and secrets</li>
-          <li>Base-tree pinned keyring patterns for GitHub Actions</li>
-          <li>Transparent threat models documenting open T1–T4 limits</li>
-        </ul>
-        <div class="card-footer">
-          <a href="#policy-generator" class="btn" style="width: 100%;">Build managed-settings.json ↓</a>
-        </div>
-      </article>
-    </div>
-  </section>
-
-  <!-- Interactive managed-settings.json Policy Bundle Generator -->
-  <section class="section" id="policy-generator">
-    <div class="eyebrow">Interactive Config Lab · Free Local Utility</div>
-    <h2>Generate a Fail-Closed <code>managed-settings.json</code> Policy Bundle</h2>
-    <p class="lead">
-      Toggle the exact local hardening controls below to generate a drop-in configuration pairing free
-      <code>bndry.dev</code> plugins with <code>"onFailure": "block"</code> and
-      <code>"allowManagedHooksOnly": true</code>.
-    </p>
-
+  <section id="policy-generator">
+    <h1>Config lab</h1>
+    <p class="lead">Choose local hook and permission settings, then review the generated <code>managed-settings.json</code> before copying it into your project.</p>
     <div class="panel">
       <div class="grid-2">
         <div class="gen-controls">
-          <h3>Hardening Controls</h3>
+          <h3>Hook and permission settings</h3>
           <label class="chk-row">
             <input type="checkbox" id="opt-managed-only" checked />
             <span>
@@ -113,22 +31,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <label class="chk-row">
             <input type="checkbox" id="opt-plugins" checked />
             <span>
-              <strong>Enable Free Hub Plugins</strong>
+              <strong>Enable local plugins</strong>
               <small>Bundle <code>permissions@hook-guidance</code>, <code>hook-guidance@hook-guidance</code>, and <code>maps@hook-guidance</code>.</small>
             </span>
           </label>
           <label class="chk-row">
             <input type="checkbox" id="opt-never-auto" checked />
             <span>
-              <strong>Explicit Never-Auto-Allow Deny/Ask Floor</strong>
-              <small>Lock deploys, spend, destructive deletes, external messages, and credential paths out of auto-allow.</small>
+              <strong>Require review for sensitive actions</strong>
+              <small>Ask before publishing or deploying. Deny edits to hook settings and environment files.</small>
             </span>
           </label>
           <label class="chk-row">
             <input type="checkbox" id="opt-narrow-allow" checked />
             <span>
-              <strong>Narrow Safe Allowlist Only</strong>
-              <small>Permit exact read-only commands (<code>Bash(git status)</code>, <code>Bash(npm test)</code>) with zero interpreter wildcards.</small>
+              <strong>Allow specific commands</strong>
+              <small>Permit exact commands (<code>Bash(git status)</code>, <code>Bash(npm test)</code>) with zero interpreter wildcards.</small>
             </span>
           </label>
         </div>
@@ -136,7 +54,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div>
           <div class="code-window tall" style="margin-top: 0;">
             <div class="code-window-bar">
-              <span class="code-window-dots"><i></i><i></i><i></i></span>
               <span>managed-settings.json</span>
               <button type="button" id="cfg-copy-btn" class="btn sm primary" data-copy="">
                 Copy JSON
@@ -149,37 +66,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
   </section>
 
+  <section class="section">
+    <h2>Free access and licensing</h2>
+    <p class="lead"><strong>100% Free ($0).</strong> Explore <a href="/channels">public channels</a> without an account. Questions, diagrams and answers stay in this browser. The <a href="/hub">MIT guardrails</a> run locally with no external runtime dependencies and <code>network.hosts: []</code>.</p>
+  </section>
+
   <style>
-    .charter-highlight {
-      border-color: rgba(16, 185, 129, 0.45);
-      box-shadow: inset 0 1px 0 rgba(16, 185, 129, 0.14);
-    }
-    .charter-price {
-      font-family: var(--font-mono);
-      font-size: 1.85rem;
-      font-weight: 700;
-      margin: 0.25rem 0 0.55rem;
-      font-variant-numeric: tabular-nums;
-    }
-    .charter-price span {
-      font-size: 0.82rem;
-      font-weight: 400;
-      color: var(--text-muted);
-    }
-    .charter-desc {
-      font-size: 0.89rem;
-      color: var(--text-muted);
-      margin: 0 0 0.85rem;
-    }
-    .charter-list {
-      margin: 0;
-      padding-left: 1.15rem;
-      font-size: 0.86rem;
-      color: var(--text-muted);
-    }
-    .charter-list li {
-      margin-bottom: 0.42rem;
-    }
     .gen-controls {
       display: flex;
       flex-direction: column;
@@ -189,7 +81,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       display: flex;
       align-items: flex-start;
       gap: 0.65rem;
-      background: rgba(8, 11, 17, 0.55);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 0.68rem 0.82rem;
@@ -197,7 +89,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
     .chk-row input {
       margin-top: 0.22rem;
-      accent-color: var(--emerald);
+      accent-color: var(--active);
       width: 16px;
       height: 16px;
       flex-shrink: 0;

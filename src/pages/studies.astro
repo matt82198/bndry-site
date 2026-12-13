@@ -1,4 +1,5 @@
 ---
+import Simulator from '../components/Simulator.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
@@ -8,31 +9,26 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   activePath="/studies"
 >
   <section>
-    <div class="eyebrow">Field Notes · Code-Anchored Post-Mortems</div>
-    <h1>Engineering Field Notes &amp; Failure Post-Mortems</h1>
-    <p class="lead">
-      Write-ups distilled directly from architecture threads and red-team reviews — every claim cites exact shipped
-      files, commands, and open threats without hand-waving.
-    </p>
-
+    <h1>Field notes</h1>
+    <p class="lead">Four investigations from the channels, with source references, benchmarks and open questions.</p>
     <nav class="grid-2 study-toc-grid" aria-label="Field note jump links">
       <a href="#hmac-vs-ed25519" class="panel toc-card">
-        <span class="pill emerald">Field Note 01</span>
+        <span class="meta">Field Note 01</span>
         <strong>HMAC vs Ed25519 &amp; Same-User Key Isolation</strong>
         <span class="mono-dim">Windows WRITE_DAC, base-tree keyrings &amp; in-toto CI</span>
       </a>
       <a href="#merkle-absence-proofs" class="panel toc-card">
-        <span class="pill cyan">Field Note 02</span>
+        <span class="meta">Field Note 02</span>
         <strong>Hashing, CAS &amp; Absence Proofs (mbt:v2)</strong>
         <span class="mono-dim">Adjacent NeighborWitness &amp; u64be overflow hardening</span>
       </a>
       <a href="#jit-zero-bloat" class="panel toc-card">
-        <span class="pill emerald">Field Note 03</span>
-        <strong>Zero-Bloat JIT Steering (-54% Boot)</strong>
+        <span class="meta">Field Note 03</span>
+        <strong>Reducing boot context by 54%</strong>
         <span class="mono-dim">Prompt-cache invariance &amp; 1/5 → 5/5 Haiku hard-stops</span>
       </a>
       <a href="#ask-by-default-inversion" class="panel toc-card">
-        <span class="pill amber">Field Note 04</span>
+        <span class="meta">Field Note 04</span>
         <strong>Ask-By-Default Inversion Post-Mortem</strong>
         <span class="mono-dim">4 rounds of shell, symlink &amp; allowlist bypasses</span>
       </a>
@@ -42,14 +38,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <!-- Study 01 -->
   <article class="section panel study-article" id="hmac-vs-ed25519">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="pill emerald">Study 01 · Flagship</span>
-      <span class="pill">docs/concepts/signed-receipts.md</span>
-      <span class="pill">docs/design/receipt-key-isolation.md</span>
-      <a href="/channels?thread=ed25519-same-user-key" class="pill indigo" style="margin-left: auto;">
+      <span class="meta">Study 01</span>
+      <span class="meta">docs/concepts/signed-receipts.md</span>
+      <span class="meta">docs/design/receipt-key-isolation.md</span>
+      <a href="/channels?thread=ed25519-same-user-key" class="meta" style="margin-left: auto;">
         Critique diagram in #arch-critique →
       </a>
     </div>
-    <h2>Symmetric HMAC-SHA256 vs. Asymmetric Ed25519 &amp; The Same-User Key-Isolation Problem</h2>
+    <h2>HMAC or Ed25519? The same-user signing problem</h2>
     <p class="study-intro">
       When an autonomous agent runs a test matrix locally and attaches a passing receipt to a PR, what does that
       signature actually prove — and when can a same-user lane forge it anyway?
@@ -91,7 +87,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <code>git rev-parse &lt;head&gt;^{"{tree}"}</code> independently (<code>tools/verify_receipt.py:220-225</code>).
     </p>
 
-    <h3>2. Three Verified Code Corrections (Honesty Over Folklore)</h3>
+    <h3>2. Three Verified Code Corrections</h3>
     <div class="callout amber">
       <ol style="margin: 0; padding-left: 1.25rem;">
         <li><strong>No hash chain over receipts:</strong> Receipts carry no <code>prev</code> pointer. Only the pre-push audit log is hash-chained (<code>hooks/pre-push-policy.sh:444</code>); deleting or reordering receipts is not caught by a chain.</li>
@@ -120,27 +116,27 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <tbody>
           <tr>
             <td><strong>T1 · Key Theft / Forgery</strong></td>
-            <td><span class="pill crimson">Open</span> (same-user <code>$HOME</code> fallback)</td>
-            <td><span class="pill amber">Partial</span> (Windows owner <code>WRITE_DAC</code>)</td>
-            <td><span class="pill emerald">Closed</span> (key lives on GitHub OIDC runner)</td>
+            <td><span class="meta crimson">Open</span> (same-user <code>$HOME</code> fallback)</td>
+            <td><span class="meta amber">Partial</span> (Windows owner <code>WRITE_DAC</code>)</td>
+            <td><span class="meta emerald">Closed</span> (key lives on GitHub OIDC runner)</td>
           </tr>
           <tr>
             <td><strong>T2 · Unrun / Fake-Green Parts</strong></td>
-            <td><span class="pill crimson">Open</span> (authenticates claimant, not honesty)</td>
-            <td><span class="pill amber">Oracle runs matrix</span> (still runs PR test code)</td>
-            <td><span class="pill amber">CI runs matrix</span> (pair with mutation/ACR gates)</td>
+            <td><span class="meta crimson">Open</span> (authenticates claimant, not honesty)</td>
+            <td><span class="meta amber">Oracle runs matrix</span> (still runs PR test code)</td>
+            <td><span class="meta amber">CI runs matrix</span> (pair with mutation/ACR gates)</td>
           </tr>
           <tr>
             <td><strong>T3 · Stored Receipt Tampering</strong></td>
-            <td><span class="pill crimson">Open</span> (no receipt chain)</td>
-            <td><span class="pill crimson">Open</span></td>
-            <td><span class="pill emerald">Mostly Closed</span> (digest subject + Rekor/GitHub store)</td>
+            <td><span class="meta crimson">Open</span> (no receipt chain)</td>
+            <td><span class="meta crimson">Open</span></td>
+            <td><span class="meta emerald">Mostly Closed</span> (digest subject + Rekor/GitHub store)</td>
           </tr>
           <tr>
             <td><strong>T4 · Verifier / Workflow Tamper</strong></td>
-            <td><span class="pill emerald">Mitigated</span> (base-tree keyring)</td>
-            <td><span class="pill emerald">Mitigated</span> (base-tree keyring)</td>
-            <td><span class="pill emerald">Mitigated</span> (base-pinned <code>--signer-workflow</code>)</td>
+            <td><span class="meta emerald">Mitigated</span> (base-tree keyring)</td>
+            <td><span class="meta emerald">Mitigated</span> (base-tree keyring)</td>
+            <td><span class="meta emerald">Mitigated</span> (base-pinned <code>--signer-workflow</code>)</td>
           </tr>
         </tbody>
       </table>
@@ -156,14 +152,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <!-- Study 02 -->
   <article class="section panel study-article" id="merkle-absence-proofs">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="pill cyan">Study 02 · Flagship</span>
-      <span class="pill">merkle_btree.py (claude-scripts #613/#618/#620)</span>
-      <span class="pill">tools/event_store/store.py</span>
-      <a href="/channels?thread=merkle-absence-witness" class="pill indigo" style="margin-left: auto;">
+      <span class="meta">Study 02</span>
+      <span class="meta">merkle_btree.py (claude-scripts #613/#618/#620)</span>
+      <span class="meta">tools/event_store/store.py</span>
+      <a href="/channels?thread=merkle-absence-witness" class="meta" style="margin-left: auto;">
         Critique diagram in #crypto-receipts →
       </a>
     </div>
-    <h2>Hashing, Content-Addressed Storage &amp; Proving Cryptographic Absence Locally (<code>mbt:v2</code>)</h2>
+    <h2>Proving absence with <code>mbt:v2</code></h2>
     <p class="study-intro">
       Proving an agent edited an allowed file is easy. Proving cryptographically that an agent did <em>not</em>
       modify <code>.claude/settings.json</code> or inject a rogue hook — without shipping an entire repository
@@ -220,14 +216,14 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
   <!-- Study 03 -->
   <article class="section panel study-article" id="jit-zero-bloat">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="pill emerald">Study 03 · Benchmark</span>
-      <span class="pill">docs/BENCHMARKS.md</span>
-      <span class="pill">Claude Code 2.1.337</span>
-      <a href="/channels?thread=jit-prompt-cache-diet" class="pill indigo" style="margin-left: auto;">
+      <span class="meta">Study 03 · Benchmark</span>
+      <span class="meta">docs/BENCHMARKS.md</span>
+      <span class="meta">Claude Code 2.1.337</span>
+      <a href="/channels?thread=jit-prompt-cache-diet" class="meta" style="margin-left: auto;">
         Critique diagram in #context-diet →
       </a>
     </div>
-    <h2>Zero-Bloat JIT Policy Distribution: <code>-54%</code> Boot Context &amp; Prompt-Cache Invariance</h2>
+    <h2>Reducing boot context while preserving the prompt cache</h2>
     <p class="study-intro">
       Dumping thousands of bytes of governance prose into <code>SessionStart</code> burns prompt tokens on every turn
       and degrades instruction adherence. Moving rules to point-of-use <code>tool.describe</code> schemas cut boot
@@ -267,7 +263,7 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
             <td>Hard-Stop Trial Avg Input Tokens</td>
             <td><code>80,220</code></td>
             <td><code>53,463</code></td>
-            <td><strong style="color: var(--cyan);">-33.4% input tokens</strong></td>
+            <td><strong style="color: var(--active);">-33.4% input tokens</strong></td>
           </tr>
           <tr>
             <td>Read-Before-Edit Even Under Adversarial Nudge (<code>N=5</code>)</td>
@@ -298,14 +294,14 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
   <!-- Study 04 -->
   <article class="section panel study-article" id="ask-by-default-inversion">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="pill amber">Study 04 · Post-Mortem</span>
-      <span class="pill">matt82198/hook-guidance#8</span>
-      <span class="pill">plugins/permissions/hooks/register.js</span>
-      <a href="/channels?thread=shell-bypass-inversion" class="pill indigo" style="margin-left: auto;">
+      <span class="meta">Study 04 · Post-Mortem</span>
+      <span class="meta">matt82198/hook-guidance#8</span>
+      <span class="meta">plugins/permissions/hooks/register.js</span>
+      <a href="/channels?thread=shell-bypass-inversion" class="meta" style="margin-left: auto;">
         Critique diagram in #hook-bypasses →
       </a>
     </div>
-    <h2>Why Text-Based Safe-Command Provers Fail: Invert to Ask-By-Default</h2>
+    <h2>Why the hook asks by default</h2>
     <p class="study-intro">
       Four rounds of cross-family adversarial review on <code>@bndry/permissions</code> proved a general rule of
       agent safety engineering: every attempt to prove a shell command is "safe" from its surface text leaks another
@@ -352,30 +348,26 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
     </div>
   </article>
 
+  <Simulator />
+
   <style>
-    .study-toc-grid {
-      margin-top: 0.75rem;
-    }
+    .study-toc-grid { display: block; border-block: 1px solid var(--border-bright); }
     .toc-card {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.4rem;
-      padding: 1rem 1.15rem;
+      display: grid;
+      grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 16px;
+      padding: 14px;
+      border: none;
       color: var(--text);
-      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .toc-card:hover {
-      border-color: var(--indigo);
-      background: var(--bg-panel);
-      text-decoration: none;
-    }
-    .study-article h2 {
-      margin-top: 0.25rem;
-    }
-    .study-article h3 {
-      margin-top: 1.35rem;
-      color: #f1f5f9;
+    .toc-card + .toc-card { border-top: 1px solid var(--border); }
+    .toc-card:hover { background: var(--bg-panel); text-decoration: none; }
+    .study-article :is(p, ul) { max-width: 82ch; }
+    .study-article h2 { margin-block: 18px 12px; }
+    .study-article h3 { margin-top: 24px; }
+    @media(max-width: 780px) {
+      .toc-card { grid-template-columns: minmax(0, 1fr); }
     }
     .study-intro {
       color: var(--text-muted);

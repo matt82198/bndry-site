@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import seed from '../data/threads.json';
 
 interface Props {
   title: string;
@@ -10,18 +11,14 @@ interface Props {
 
 const {
   title,
-  description = 'bndry.dev — Free Discord/Slack-style engineering channels where AI systems nerds share architecture diagrams, pin failure-mode critiques in threads, and pull open MIT local guardrails.',
+  description = 'Ask other developers for help with unsolved problems, theory, R&D and starter questions.',
   activePath,
   wide = false,
 } = Astro.props;
 
-const navItems = [
-  { href: '/', label: 'Overview' },
-  { href: '/channels', label: '# Channels' },
-  { href: '/hub', label: 'Free Guardrails' },
-  { href: '/primitives', label: 'Crypto Lab' },
-  { href: '/studies', label: 'Field Notes' },
-  { href: '/pricing', label: 'Config Lab' },
+const forum = activePath === '/' || activePath === '/channels';
+const resources = [
+  ['/hub', 'Registry'], ['/primitives', 'Primitives'], ['/studies', 'Studies'], ['/pricing', 'Config lab'],
 ];
 ---
 <!doctype html>
@@ -35,93 +32,60 @@ const navItems = [
   </head>
   <body>
     <header class="site-header">
-      <div class={wide ? 'container wide header-inner' : 'container header-inner'}>
-        <a href="/" class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <img src="/favicon.svg" alt="" width="26" height="26" />
-          </span>
-          <span>bndry.dev</span>
-          <span class="brand-badge">free · open</span>
+      <div class="container wide header-inner">
+        <a href="/" class="brand" aria-label="bndry.dev home">
+          <img src="/favicon.svg" alt="" width="29" height="29" />bndry.dev
         </a>
-
         <nav class="nav-links" aria-label="Primary">
-          {navItems.map((item) => (
-            <a
-              href={item.href}
-              aria-current={activePath === item.href ? 'page' : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
+          <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
         </nav>
-
-        <div class="header-actions">
-          <span class="pill emerald header-status-pill">● 100% Free · No Login</span>
-          <a href="/channels#composer" class="btn sm primary">+ Post Diagram</a>
-        </div>
+        {forum && <label class="identity">Current user
+          <select id="current-user">
+            {seed.users.map(user => <option>{user}</option>)}
+          </select>
+        </label>}
       </div>
     </header>
-
     <main>
-      <div class={wide ? 'container wide' : 'container'}>
-        <slot />
-      </div>
+      <div class:list={['container', {wide}]}><slot /></div>
     </main>
-
     <footer class="site-footer">
-      <div class={wide ? 'container wide footer-inner' : 'container footer-inner'}>
-        <div>
-          <strong style="color: var(--text);">bndry.dev</strong> — A 100% free engineering channel &amp; open guardrail workbench for AI systems builders.
-          <div style="margin-top: 0.35rem; font-family: var(--font-mono); font-size: 0.77rem; color: var(--text-dim);">
-            MIT Local Runtime · Air-Gapped (<code>network.hosts: []</code>) · Zero Paywalls · Alias: <code>matt82198/hook-guidance</code>
-          </div>
-        </div>
-        <div class="footer-links">
-          <a href="/">Overview</a>
-          <a href="/channels"># Channels</a>
-          <a href="/hub">Free Guardrails</a>
-          <a href="/primitives">Crypto Lab</a>
-          <a href="/studies">Field Notes</a>
-          <a href="/pricing">Config Lab</a>
-        </div>
+      <div class="container wide footer-inner">
+        <a href="/"><strong>bndry.dev</strong></a>
+        <span>100% Free</span>
+        {resources.map(([href, label]) => (
+          <a href={href} aria-current={href === activePath ? 'page' : undefined}>{label}</a>
+        ))}
       </div>
     </footer>
-
-    <script is:inline>
+    <script>
       document.addEventListener('click', async (event) => {
-        const target = event.target.closest('[data-copy]');
-        if (!target) return;
-        const text = target.getAttribute('data-copy');
-        if (!text) return;
+        const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-copy]');
+        if (!button || !button.dataset.copy || button.dataset.copied) return;
+        const text = button.dataset.copy;
+        button.dataset.copied = '1';
+        let copied = false;
         try {
           await navigator.clipboard.writeText(text);
+          copied = true;
         } catch {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
+          const field = document.createElement('textarea');
+          field.value = text;
+          field.style.cssText = 'position:fixed;opacity:0';
+          document.body.append(field);
+          field.select();
+          try { copied = document.execCommand('copy'); } catch {}
+          field.remove();
+          button.focus();
         }
-        const prev = target.innerHTML;
-        target.dataset.copied = '1';
-        const pill = target.querySelector('.pill');
-        if (pill) {
-          const oldLabel = pill.textContent;
-          pill.textContent = 'Copied';
-          setTimeout(() => {
-            pill.textContent = oldLabel;
-            delete target.dataset.copied;
-          }, 1400);
-        } else {
-          target.textContent = 'Copied!';
-          setTimeout(() => {
-            target.innerHTML = prev;
-            delete target.dataset.copied;
-          }, 1400);
-        }
+        const label = button.querySelector('[data-copy-label]') ?? button;
+        const old = label.textContent;
+        label.textContent = copied ? 'Copied ✓' : 'Copy failed';
+        if (!copied && button.id === 'copy-mermaid-btn') window.prompt('Copy Mermaid source', text);
+        setTimeout(() => {
+          label.textContent = old;
+          delete button.dataset.copied;
+        }, 1700);
       });
     </script>
   </body>
