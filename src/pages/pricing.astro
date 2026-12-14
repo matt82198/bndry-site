@@ -1,4 +1,5 @@
 ---
+import Contributions from '../components/Contributions.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
@@ -9,7 +10,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 >
   <section id="policy-generator">
     <h1>Config lab</h1>
-    <p class="lead">Choose local hook and permission settings, then review the generated <code>managed-settings.json</code> before copying it into your project.</p>
+    <p class="lead">Choose settings or <a href="#presets">load a community preset</a>. Review and copy <code>managed-settings.json</code> when ready. Nothing is applied to your machine.</p>
+    <p id="preset-source" role="status"></p>
     <div class="panel">
       <div class="grid-2">
         <div class="gen-controls">
@@ -66,12 +68,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
   </section>
 
+  <div id="presets">
+    <Contributions kind="preset" target="managed-settings" />
+  </div>
+
   <section class="section">
     <h2>Free access and licensing</h2>
-    <p class="lead"><strong>100% Free ($0).</strong> Explore <a href="/channels">public channels</a> without an account. Questions and answers stay in this browser. The <a href="/hub">MIT guardrails</a> run locally with no external runtime dependencies and <code>network.hosts: []</code>.</p>
+    <p class="lead"><strong>100% Free ($0).</strong> Explore <a href="/channels">public channels</a>, generate presets and use the <a href="/hub">MIT guardrails</a> for free. The guardrails run locally with <code>network.hosts: []</code>. No pricing tiers, no paywalled channels, no sales demos.</p>
   </section>
 
   <style>
+    #preset-source:empty { display: none; }
+    #preset-source { color: var(--text-muted); }
     .gen-controls {
       display: flex;
       flex-direction: column;
@@ -102,67 +110,20 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
   </style>
 
-  <script is:inline>
-    function renderConfig() {
-      const managedOnly = document.getElementById('opt-managed-only').checked;
-      const failBlock = document.getElementById('opt-fail-block').checked;
-      const includePlugins = document.getElementById('opt-plugins').checked;
-      const neverAuto = document.getElementById('opt-never-auto').checked;
-      const narrowAllow = document.getElementById('opt-narrow-allow').checked;
+  <script>
+    import { wireContributions } from '../scripts/contributions.js';
+    import { wirePreset } from '../scripts/config-preset.js';
 
-      const cfg = {
-        $schema: 'https://bndry.dev/schemas/managed-settings.v1.json',
-        allowManagedHooksOnly: managedOnly,
-        hooks: {
-          defaultPolicy: {
-            onFailure: failBlock ? 'block' : 'ask',
-            timeoutMs: 5000
-          }
-        },
-        permissions: {
-          defaultMode: 'ask',
-          allow: narrowAllow
-            ? ['Bash(git status)', 'Bash(git diff)', 'Bash(npm test)']
-            : [],
-          ask: neverAuto
-            ? [
-                'Bash(npm publish*)',
-                'Bash(terraform apply*)',
-                'Bash(kubectl apply*)',
-                'Bash(git push --force*)',
-                'Bash(gh pr merge*)'
-              ]
-            : [],
-          deny: neverAuto
-            ? [
-                'Edit(.claude/**)',
-                'Write(.claude/**)',
-                'Edit(.git/hooks/**)',
-                'Read(.env*)',
-                'Edit(.env*)'
-              ]
-            : []
-        }
-      };
-
-      if (includePlugins) {
-        cfg.enabledPlugins = {
-          'permissions@hook-guidance': true,
-          'hook-guidance@hook-guidance': true,
-          'maps@hook-guidance': true
-        };
-      }
-
-      const json = JSON.stringify(cfg, null, 2);
-      const out = document.getElementById('cfg-output');
-      const copyBtn = document.getElementById('cfg-copy-btn');
-      if (out) out.textContent = json;
-      if (copyBtn) copyBtn.setAttribute('data-copy', json);
-    }
-
-    ['opt-managed-only', 'opt-fail-block', 'opt-plugins', 'opt-never-auto', 'opt-narrow-allow'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('change', renderConfig);
+    const root = document.querySelector('[data-contributions]')!;
+    const { read, renderConfig } = wirePreset(document);
+    wireContributions(root, read);
+    root.addEventListener('contribution:load', event => {
+      const { kind, target, handle, title, payload } = (event as CustomEvent).detail;
+      if (kind !== 'preset' || target !== 'managed-settings' || !renderConfig(payload)) return;
+      document.getElementById('preset-source')!.textContent =
+        `Based on "${title}" by ${handle} (unverified). Edit the settings and share a new example.`;
+      document.getElementById('opt-managed-only')!.focus({ preventScroll: true });
+      document.getElementById('policy-generator')!.scrollIntoView();
     });
-    renderConfig();
   </script>
 </BaseLayout>

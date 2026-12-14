@@ -10,25 +10,25 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 >
   <section>
     <h1>Field notes</h1>
-    <p class="lead">Four investigations from the channels, with source references, benchmarks and open questions.</p>
+    <p class="lead">Four investigations from the channels, with source references, benchmarks and open questions. <a href="#simulator">Try the simulator and share a replication</a>.</p>
     <nav class="grid-2 study-toc-grid" aria-label="Field note jump links">
       <a href="#hmac-vs-ed25519" class="panel toc-card">
-        <span class="meta">Field Note 01</span>
+        <span class="pill emerald">Field Note 01</span>
         <strong>HMAC vs Ed25519 &amp; Same-User Key Isolation</strong>
         <span class="mono-dim">Windows WRITE_DAC, base-tree keyrings &amp; in-toto CI</span>
       </a>
       <a href="#merkle-absence-proofs" class="panel toc-card">
-        <span class="meta">Field Note 02</span>
+        <span class="pill cyan">Field Note 02</span>
         <strong>Hashing, CAS &amp; Absence Proofs (mbt:v2)</strong>
         <span class="mono-dim">Adjacent NeighborWitness &amp; u64be overflow hardening</span>
       </a>
       <a href="#jit-zero-bloat" class="panel toc-card">
-        <span class="meta">Field Note 03</span>
+        <span class="pill emerald">Field Note 03</span>
         <strong>Reducing boot context by 54%</strong>
         <span class="mono-dim">Prompt-cache invariance &amp; 1/5 → 5/5 Haiku hard-stops</span>
       </a>
       <a href="#ask-by-default-inversion" class="panel toc-card">
-        <span class="meta">Field Note 04</span>
+        <span class="pill amber">Field Note 04</span>
         <strong>Ask-By-Default Inversion Post-Mortem</strong>
         <span class="mono-dim">4 rounds of shell, symlink &amp; allowlist bypasses</span>
       </a>
@@ -38,7 +38,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <!-- Study 01 -->
   <article class="section panel study-article" id="hmac-vs-ed25519">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="meta">Study 01</span>
+      <span class="pill emerald">Study 01 · Flagship</span>
       <span class="meta">docs/concepts/signed-receipts.md</span>
       <span class="meta">docs/design/receipt-key-isolation.md</span>
       <a href="/channels?thread=ed25519-same-user-key" class="meta" style="margin-left: auto;">
@@ -147,12 +147,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       attestations verified against a base-tree-pinned signer workflow — as the only path that closes T1 on a Windows
       developer workstation without admin rights.
     </p>
+    <a href="#simulator" class="btn sm" data-study="hmac-vs-ed25519">Replicate this study</a>
   </article>
 
   <!-- Study 02 -->
   <article class="section panel study-article" id="merkle-absence-proofs">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="meta">Study 02</span>
+      <span class="pill cyan">Study 02 · Flagship</span>
       <span class="meta">merkle_btree.py (claude-scripts #613/#618/#620)</span>
       <span class="meta">tools/event_store/store.py</span>
       <a href="/channels?thread=merkle-absence-witness" class="meta" style="margin-left: auto;">
@@ -211,12 +212,13 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
       <code>.append.lock</code> (<code>msvcrt.locking</code> / <code>fcntl.flock</code>), while
       <code>chat/cas_store.mjs</code> addresses immutable blobs by content digest.
     </p>
+    <a href="#simulator" class="btn sm" data-study="merkle-absence-proofs">Replicate this study</a>
   </article>
 
   <!-- Study 03 -->
   <article class="section panel study-article" id="jit-zero-bloat">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="meta">Study 03 · Benchmark</span>
+      <span class="pill emerald">Study 03 · Benchmark</span>
       <span class="meta">docs/BENCHMARKS.md</span>
       <span class="meta">Claude Code 2.1.337</span>
       <a href="/channels?thread=jit-prompt-cache-diet" class="meta" style="margin-left: auto;">
@@ -289,12 +291,13 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
       <code>+73 B</code>, <code>3.3–3.6 ms</code> hook latency); setting <code>HOOK_GUIDANCE_LEARN=off</code> in
       Session 4 suppresses injection back to <code>3,278 B</code> without erasing the store.
     </p>
+    <a href="#simulator" class="btn sm" data-study="jit-zero-bloat">Replicate this study</a>
   </article>
 
   <!-- Study 04 -->
   <article class="section panel study-article" id="ask-by-default-inversion">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
-      <span class="meta">Study 04 · Post-Mortem</span>
+      <span class="pill amber">Study 04 · Post-Mortem</span>
       <span class="meta">matt82198/hook-guidance#8</span>
       <span class="meta">plugins/permissions/hooks/register.js</span>
       <a href="/channels?thread=shell-bypass-inversion" class="meta" style="margin-left: auto;">
@@ -346,15 +349,28 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
         </tbody>
       </table>
     </div>
+    <a href="#simulator" class="btn sm" data-study="ask-by-default-inversion">Replicate this study</a>
   </article>
 
   <Simulator />
 
   <style>
+    :global(main .pill) {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      font: 600 12px/1.45 var(--font-mono);
+      padding: 0.17rem 0.54rem;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: var(--surface);
+    }
+    :global(main .pill.cyan) { color: var(--active); }
+    [data-study] { margin-top: 12px; }
     .study-toc-grid { display: block; border-block: 1px solid var(--border-bright); }
     .toc-card {
       display: grid;
-      grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: 132px minmax(0, 1fr) minmax(0, 1fr);
       align-items: center;
       gap: 8px 16px;
       padding: 14px;

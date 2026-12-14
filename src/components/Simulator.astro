@@ -1,7 +1,28 @@
+---
+import Contributions from './Contributions.astro';
+---
   <section class="section" id="simulator">
     <h2>Guardrail simulator</h2>
     <p class="lead">Follow a tool call through two enforcement planes, then change the signed receipt. These examples use <code>onFailure: "block"</code> and <code>allowManagedHooksOnly</code>.</p>
     <div class="panel">
+      <div class="grid-2 replication">
+        <label>Study to replicate
+          <select id="study-target">
+            <option value="hmac-vs-ed25519">01 / HMAC vs Ed25519</option>
+            <option value="merkle-absence-proofs">02 / Merkle absence proofs</option>
+            <option value="jit-zero-bloat">03 / Boot context</option>
+            <option value="ask-by-default-inversion">04 / Ask by default</option>
+          </select>
+        </label>
+        <label>Observation (required to share)
+          <textarea id="study-observation" rows="2" maxlength="2000" required
+            placeholder="What changed in the trace or receipt?"></textarea>
+        </label>
+      </div>
+      <div class="badge-row replication">
+        <a href="#replications">View and share replications</a>
+        <span id="study-source" role="status"></span>
+      </div>
       <div class="sim-toolbar">
         <span class="sim-label">Runtime scenario</span>
         <div class="badge-row" role="group" aria-label="Runtime enforcement scenarios">
@@ -23,18 +44,19 @@
       <div class="grid-2" style="margin-top: 1.15rem;">
         <div class="trace-box">
           <div class="trace-head">
-            <span class="meta">Plane 1 / tool.describe</span>
+            <span class="pill cyan">Plane 1: tool.describe</span>
             <span id="sim-p1-meta" class="mono-dim">Edit + PowerShell · 1.7 ms · 0 B on unrelated tools</span>
           </div>
           <p id="sim-p1-text" class="trace-desc"></p>
 
           <div class="trace-head" style="margin-top: 0.9rem;">
-            <span class="meta">Plane 2 / tool.check + tool.call</span>
-            <span id="sim-decision-pill" class="meta amber">ASK-BY-DEFAULT</span>
+            <span class="pill amber">Plane 2: tool.check + tool.call</span>
+            <span id="sim-decision-pill" class="pill amber">ASK-BY-DEFAULT</span>
           </div>
 
           <div class="code-window">
             <div class="code-window-bar">
+              <span class="code-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span>incoming-tool-call.json</span>
             </div>
             <pre><code id="sim-payload"></code></pre>
@@ -42,6 +64,7 @@
 
           <div class="code-window">
             <div class="code-window-bar">
+              <span class="code-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span>register.js · deterministic guard trace</span>
             </div>
             <pre><code id="sim-trace"></code></pre>
@@ -49,6 +72,7 @@
 
           <div class="code-window">
             <div class="code-window-bar">
+              <span class="code-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span>scope.denied (LRU cap 32)</span>
             </div>
             <pre><code id="sim-memory"></code></pre>
@@ -57,8 +81,8 @@
 
         <div class="trace-box">
           <div class="trace-head">
-            <span class="meta">Local signed receipt</span>
-            <span id="sim-verdict-pill" class="meta emerald">EXIT 0 · VALID</span>
+            <span class="pill emerald">Plane 3: Local Signed Receipt</span>
+            <span id="sim-verdict-pill" class="pill emerald">EXIT 0 · VALID</span>
           </div>
 
           <div class="sim-tamper-bar" style="margin-top: 0.7rem;">
@@ -83,6 +107,7 @@
 
           <div class="code-window tall">
             <div class="code-window-bar">
+              <span class="code-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <span>canonical-envelope.json (tools/receipt_common.py:40-42)</span>
             </div>
             <pre><code id="sim-receipt-json"></code></pre>
@@ -90,21 +115,73 @@
         </div>
       </div>
     </div>
+    <div id="replications" class="section">
+      <p>To share a replication, <a href="#study-observation">record your observation</a> and select a scenario and receipt above. You can preview the public fields before publishing.</p>
+      <Contributions kind="replication" target="hmac-vs-ed25519" />
+    </div>
   </section>
 
-
   <style>
-    .trace-head, .sim-toolbar {
+    .replication { margin-bottom: 16px; font-size: 14px; }
+    .replication label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+    .replication :is(select, textarea) { font-weight: 400; font-size: 16px; }
+    #study-source { color: var(--text-muted); }
+    #replications > p { font-size: 14px; color: var(--text-muted); }
+    #replications > :global(.contributions) { margin-top: 12px; }
+    .code-window-bar { justify-content: flex-start; }
+    .sim-toolbar,
+    .sim-tamper-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .sim-label {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .trace-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .trace-head {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
       flex-wrap: wrap;
-      gap: 10px 20px;
     }
-    .trace-head { justify-content: space-between; }
-    .trace-desc { font-size: 14px; }
-    .sim-label { font-weight: 600; }
+    .trace-desc {
+      margin: 0.5rem 0 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      min-height: 44px;
+    }
+    .code-window-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+    }
+
+    .code-window-dots i {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border-bright);
+    }
   </style>
-  <script is:inline>
+
+  <script>
+    import { wireContributions } from '../scripts/contributions.js';
+
     const SCENARIOS = {
       'shell-bypass': {
         p1Meta: 'Edit + PowerShell · 1.7 ms · 0 B added to unrelated tools',
@@ -296,17 +373,21 @@
       }
     };
 
-    function renderScenario(key) {
+    let scenario: keyof typeof SCENARIOS;
+    let tamper: keyof typeof TAMPERS;
+
+    function renderScenario(key: keyof typeof SCENARIOS) {
       const s = SCENARIOS[key];
       if (!s) return;
-      document.getElementById('sim-p1-meta').textContent = s.p1Meta;
-      document.getElementById('sim-p1-text').textContent = s.p1Text;
-      const pill = document.getElementById('sim-decision-pill');
+      scenario = key;
+      document.getElementById('sim-p1-meta')!.textContent = s.p1Meta;
+      document.getElementById('sim-p1-text')!.textContent = s.p1Text;
+      const pill = document.getElementById('sim-decision-pill')!;
       pill.textContent = s.decision;
-      pill.className = `meta ${s.decisionTone}`;
-      document.getElementById('sim-payload').textContent = s.payload;
-      document.getElementById('sim-trace').textContent = s.trace;
-      document.getElementById('sim-memory').textContent = s.memory;
+      pill.className = `pill ${s.decisionTone}`;
+      document.getElementById('sim-payload')!.textContent = s.payload;
+      document.getElementById('sim-trace')!.textContent = s.trace;
+      document.getElementById('sim-memory')!.textContent = s.memory;
       document.querySelectorAll('[data-scenario]').forEach((btn) => {
         const isCurrent = btn.getAttribute('data-scenario') === key;
         btn.classList.toggle('active', isCurrent);
@@ -314,16 +395,17 @@
       });
     }
 
-    function renderTamper(key) {
+    function renderTamper(key: keyof typeof TAMPERS) {
       const t = TAMPERS[key];
       if (!t) return;
-      const vPill = document.getElementById('sim-verdict-pill');
+      tamper = key;
+      const vPill = document.getElementById('sim-verdict-pill')!;
       vPill.textContent = t.pill;
-      vPill.className = `meta ${t.pillClass}`;
-      const callout = document.getElementById('sim-tamper-callout');
+      vPill.className = `pill ${t.pillClass}`;
+      const callout = document.getElementById('sim-tamper-callout')!;
       callout.className = `callout ${t.calloutClass}`;
       callout.innerHTML = t.callout;
-      document.getElementById('sim-receipt-json').textContent = JSON.stringify(t.envelope, null, 2);
+      document.getElementById('sim-receipt-json')!.textContent = JSON.stringify(t.envelope, null, 2);
       document.querySelectorAll('[data-tamper]').forEach((btn) => {
         const isCurrent = btn.getAttribute('data-tamper') === key;
         btn.classList.toggle('active', isCurrent);
@@ -332,12 +414,52 @@
     }
 
     document.querySelectorAll('[data-scenario]').forEach((btn) => {
-      btn.addEventListener('click', () => renderScenario(btn.getAttribute('data-scenario')));
+      btn.addEventListener('click', () => renderScenario(btn.getAttribute('data-scenario') as keyof typeof SCENARIOS));
     });
     document.querySelectorAll('[data-tamper]').forEach((btn) => {
-      btn.addEventListener('click', () => renderTamper(btn.getAttribute('data-tamper')));
+      btn.addEventListener('click', () => renderTamper(btn.getAttribute('data-tamper') as keyof typeof TAMPERS));
     });
 
     renderScenario('shell-bypass');
     renderTamper('valid-ed25519');
+
+    const root = document.querySelector<HTMLElement>('[data-contributions]')!;
+    const target = document.querySelector<HTMLSelectElement>('#study-target')!;
+    const observation = document.querySelector<HTMLTextAreaElement>('#study-observation')!;
+    const source = document.getElementById('study-source')!;
+    const links = document.querySelectorAll<HTMLElement>('[data-study]');
+    const linkedStudy = () => Array.from(links).find(link => link.dataset.study === location.hash.slice(1));
+    target.value = root.dataset.target = linkedStudy()?.dataset.study ?? target.value;
+    const feed = wireContributions(root, () => ({ scenario, tamper, observation: observation.value }));
+
+    function chooseStudy(id: string) {
+      if (id !== root.dataset.target) {
+        observation.value = '';
+        source.textContent = '';
+      }
+      target.value = id;
+      feed.setTarget(id);
+    }
+
+    target.addEventListener('change', () => chooseStudy(target.value));
+    links.forEach(link => {
+      link.addEventListener('click', () => chooseStudy(link.dataset.study!));
+    });
+    window.addEventListener('hashchange', () => {
+      const link = linkedStudy();
+      if (link) chooseStudy(link.dataset.study!);
+    });
+
+    root.addEventListener('contribution:load', event => {
+      const { kind, target: study, handle, title, payload } = (event as CustomEvent).detail;
+      if (kind !== 'replication' || study !== root.dataset.target || !payload ||
+          !Object.hasOwn(SCENARIOS, payload.scenario) || !Object.hasOwn(TAMPERS, payload.tamper) ||
+          typeof payload.observation !== 'string') return;
+      renderScenario(payload.scenario);
+      renderTamper(payload.tamper);
+      observation.value = payload.observation;
+      source.textContent = `Based on "${title}" by ${handle} (unverified).`;
+      target.focus({ preventScroll: true });
+      document.getElementById('simulator')!.scrollIntoView();
+    });
   </script>
