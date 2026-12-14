@@ -1,6 +1,6 @@
-# Placeholders. Matt confirms both the app name and primary region before deployment.
+# Launched 2026-12-14 on Matt's word. Fly did not offer ord for new volumes, so the app and its volume are in iad.
 app = "bndry"
-primary_region = "ord"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"
