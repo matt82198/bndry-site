@@ -82,7 +82,25 @@ function fitted(text, width) {
   return text.length > width ? ` textLength="${width * 8}" lengthAdjust="spacingAndGlyphs"` : '';
 }
 
-export function diagram(thread, compact = false) {
+export function featuredThreads({ channels, threads }) {
+  const publicRooms = new Set(channels.filter(c => c.visibility === 'public').map(c => c.id));
+  return ['ed25519-same-user-key', 'mcp-egress-sandbox', 'shell-bypass-inversion']
+    .map(id => threads.find(t => t.id === id && publicRooms.has(t.channel) && t.nodes?.length))
+    .filter(Boolean);
+}
+
+export function previewSelection(thread, nodeId) {
+  const node = thread.nodes.find(n => n.id === nodeId);
+  const href = '/channels?thread=' + encodeURIComponent(thread.id);
+  return {
+    href: node ? href + '&node=' + encodeURIComponent(node.id) : href,
+    replies: node ? thread.replies.filter(r => r.pinNodeId === node.id) : thread.replies,
+    label: node?.label ?? 'All nodes',
+  };
+}
+
+export function diagram(thread, compact = false, prefix = '') {
+  const scope = prefix ? prefix.replace(/[^a-zA-Z0-9_-]/g, '_') + '-' : '';
   const { nodes, replies } = thread;
   const points = new Map(nodes.map((n, i) => [n.id, position(i, nodes.length, thread.id.startsWith('custom-'), compact)]));
   const labels = [];
@@ -91,7 +109,7 @@ export function diagram(thread, compact = false) {
     const to = points.get(edge.to);
     if (!from || !to) return '';
     const [d, x, y] = route(from, to, edge, nodes.length, compact);
-    const arrow = 'diag-arrow' + (edge.dashed ? '-risk' : '');
+    const arrow = scope + 'diag-arrow' + (edge.dashed ? '-risk' : '');
     const narrow = from.y === to.y && (compact || Math.abs(to.x - from.x) <= 278);
     const gutter = compact && Math.abs(to.y - from.y) > 194;
     const words = wrapLabel(edge.label, narrow || gutter);
@@ -111,8 +129,8 @@ export function diagram(thread, compact = false) {
     const id = escapeText(n.id);
     const label = escapeText(n.label);
     return `<g class="diag-node${risk ? ' risk' : ''}" transform="translate(${x - 100} ${y - 55})"
-      data-node-id="${id}" role="button" tabindex="0" aria-pressed="false"
-      aria-label="${label}, ${pinned.length} answers">
+      data-node-id="${id}" data-tone="${escapeText(n.tone || 'cyan')}" role="button" tabindex="0" aria-pressed="false"
+      aria-label="${label}, ${pinned.length} ${pinned.length === 1 ? 'answer' : 'answers'}">
       <rect class="node-rect" width="200" height="110" rx="5"/>
       <g transform="translate(14 13)">${icon(n.icon, 25)}</g>
       <text x="14" y="65" class="node-title"${fitted(n.label, 21)}>${label}</text>
@@ -123,9 +141,9 @@ export function diagram(thread, compact = false) {
     </g>`;
   }).join('');
   return `<defs>
-    ${['', '-risk'].map(suffix => `<marker id="diag-arrow${suffix}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+    ${['', '-risk'].map(suffix => `<marker id="${scope}diag-arrow${suffix}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path class="arrow${suffix}" d="M0 0 10 5 0 10Z"/></marker>`).join('')}
-    </defs><g id="diagram-edges-layer">${edges}${labels.join('')}</g><g id="diagram-nodes-layer">${boxes}</g>`;
+    </defs><g id="${scope}diagram-edges-layer">${edges}${labels.join('')}</g><g id="${scope}diagram-nodes-layer">${boxes}</g>`;
 }
 
 export function mermaid(thread) {

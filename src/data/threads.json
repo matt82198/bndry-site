@@ -347,31 +347,36 @@
           "id": "worktree",
           "label": "Agent Worktree",
           "sub": "untrusted lane code",
-          "icon": "branch"
+          "icon": "branch",
+          "tone": "cyan"
         },
         {
           "id": "guard",
           "label": "tool.check Guard",
           "sub": "realpath + ask",
-          "icon": "shield"
+          "icon": "shield",
+          "tone": "amber"
         },
         {
           "id": "emitter",
           "label": "emit_receipt.py",
           "sub": "detached worktree",
-          "icon": "file"
+          "icon": "file",
+          "tone": "cyan"
         },
         {
           "id": "home-key",
           "label": "$HOME Signing Key",
           "sub": "same-user PEM file",
-          "icon": "key"
+          "icon": "key",
+          "tone": "crimson"
         },
         {
           "id": "ci-verify",
           "label": "CI Base Verifier",
           "sub": "base SHA keyring",
-          "icon": "check"
+          "icon": "check",
+          "tone": "emerald"
         }
       ],
       "edges": [
@@ -420,7 +425,10 @@
             "fire": 19,
             "target": 14,
             "test": 7
-          }
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "MS",
+          "role": "security arch"
         },
         {
           "id": "r-102",
@@ -435,7 +443,10 @@
             "fire": 12,
             "target": 9,
             "test": 11
-          }
+          },
+          "verdict": "ARCH-FIX",
+          "avatar": "KS",
+          "role": "runtime hooks"
         },
         {
           "id": "r-103",
@@ -450,11 +461,16 @@
             "fire": 8,
             "target": 15,
             "test": 6
-          }
+          },
+          "verdict": "VERIFIED",
+          "avatar": "AC",
+          "role": "cross-family seat"
         }
       ],
       "kind": "Unsolved",
-      "status": "Answered"
+      "status": "Answered",
+      "role": "harness eng",
+      "avatar": "DK"
     },
     {
       "id": "mcp-egress-sandbox",
@@ -468,31 +484,36 @@
           "id": "runner",
           "label": "Runner Container",
           "sub": "uid 1001 · ro-rootfs",
-          "icon": "box"
+          "icon": "box",
+          "tone": "cyan"
         },
         {
           "id": "squid",
           "label": "Squid Egress Proxy",
           "sub": "host allowlist only",
-          "icon": "server"
+          "icon": "server",
+          "tone": "amber"
         },
         {
           "id": "gateway",
           "label": "LLM Cap Gateway",
           "sub": "per-run token + budget",
-          "icon": "network"
+          "icon": "network",
+          "tone": "emerald"
         },
         {
           "id": "imds",
           "label": "169.254.169.254",
           "sub": "link-local IMDS block",
-          "icon": "globe"
+          "icon": "globe",
+          "tone": "crimson"
         },
         {
           "id": "diff-gate",
           "label": "Diff Verifier",
           "sub": "clean snapshot check",
-          "icon": "check"
+          "icon": "check",
+          "tone": "emerald"
         }
       ],
       "edges": [
@@ -535,7 +556,10 @@
             "fire": 24,
             "target": 18,
             "test": 9
-          }
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "MS",
+          "role": "security arch"
         },
         {
           "id": "r-202",
@@ -550,11 +574,16 @@
             "fire": 11,
             "target": 13,
             "test": 5
-          }
+          },
+          "verdict": "ARCH-FIX",
+          "avatar": "NF",
+          "role": "verification"
         }
       ],
       "kind": "Unsolved",
-      "status": "Open"
+      "status": "Open",
+      "role": "infra systems",
+      "avatar": "SD"
     },
     {
       "id": "shell-bypass-inversion",
@@ -568,25 +597,29 @@
           "id": "deny-event",
           "label": "Edit Denial",
           "sub": "secrets/prod.env",
-          "icon": "lock"
+          "icon": "lock",
+          "tone": "crimson"
         },
         {
           "id": "lru-mem",
           "label": "Session LRU (32)",
           "sub": "realPath + basename",
-          "icon": "stack"
+          "icon": "stack",
+          "tone": "amber"
         },
         {
           "id": "shell-retry",
           "label": "PowerShell Retry",
           "sub": "Clear-Content prod.env",
-          "icon": "terminal"
+          "icon": "terminal",
+          "tone": "crimson"
         },
         {
           "id": "ask-gate",
           "label": "Ask-By-Default",
           "sub": "0 bin exemptions",
-          "icon": "shield"
+          "icon": "shield",
+          "tone": "emerald"
         }
       ],
       "edges": [
@@ -629,7 +662,10 @@
             "fire": 16,
             "target": 12,
             "test": 10
-          }
+          },
+          "verdict": "BENCHMARK",
+          "avatar": "DK",
+          "role": "harness eng"
         },
         {
           "id": "r-302",
@@ -644,11 +680,16 @@
             "fire": 9,
             "target": 11,
             "test": 4
-          }
+          },
+          "verdict": "ARCH-FIX",
+          "avatar": "MS",
+          "role": "security arch"
         }
       ],
       "kind": "R&D",
-      "status": "Open"
+      "status": "Open",
+      "role": "runtime hooks",
+      "avatar": "KS"
     },
     {
       "id": "merkle-absence-witness",
@@ -662,25 +703,29 @@
           "id": "manifest",
           "label": "Sorted Manifest",
           "sub": "key -> value_hash",
-          "icon": "file"
+          "icon": "file",
+          "tone": "cyan"
         },
         {
           "id": "cdc",
           "label": "Key-Only CDC",
           "sub": "mbt:v2:boundary [7..53]",
-          "icon": "stack"
+          "icon": "stack",
+          "tone": "emerald"
         },
         {
           "id": "root",
           "label": "Committed Root",
           "sub": "u64be framed SHA-256",
-          "icon": "box"
+          "icon": "box",
+          "tone": "emerald"
         },
         {
           "id": "witness",
           "label": "NeighborWitness",
           "sub": "pred < target < succ",
-          "icon": "search"
+          "icon": "search",
+          "tone": "amber"
         }
       ],
       "edges": [
@@ -717,11 +762,16 @@
             "fire": 15,
             "target": 17,
             "test": 8
-          }
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "AC",
+          "role": "cross-family seat"
         }
       ],
       "kind": "Theory",
-      "status": "Open"
+      "status": "Open",
+      "role": "verification",
+      "avatar": "NF"
     },
     {
       "id": "jit-prompt-cache-diet",
@@ -735,25 +785,29 @@
           "id": "boot",
           "label": "SessionStart",
           "sub": "9,544 B lean brief",
-          "icon": "terminal"
+          "icon": "terminal",
+          "tone": "emerald"
         },
         {
           "id": "describe",
           "label": "tool.describe",
           "sub": "1.4-3.6ms JIT inject",
-          "icon": "file"
+          "icon": "file",
+          "tone": "cyan"
         },
         {
           "id": "cache",
           "label": "Prompt Cache",
           "sub": "frozen 3,278 B in-sess",
-          "icon": "stack"
+          "icon": "stack",
+          "tone": "emerald"
         },
         {
           "id": "promote",
           "label": "Next-PID Promote",
           "sub": "minCount:2, minSess:2",
-          "icon": "branch"
+          "icon": "branch",
+          "tone": "amber"
         }
       ],
       "edges": [
@@ -796,11 +850,16 @@
             "fire": 21,
             "target": 10,
             "test": 12
-          }
+          },
+          "verdict": "BENCHMARK",
+          "avatar": "KS",
+          "role": "runtime hooks"
         }
       ],
       "kind": "R&D",
-      "status": "Answered"
+      "status": "Answered",
+      "role": "harness eng",
+      "avatar": "DK"
     },
     {
       "id": "disjoint-wave-scheduler",
@@ -814,25 +873,29 @@
           "id": "planner",
           "label": "Wave Scheduler",
           "sub": "file-disjoint scopes",
-          "icon": "network"
+          "icon": "network",
+          "tone": "cyan"
         },
         {
           "id": "lanes",
           "label": "6 Sibling Worktrees",
           "sub": "1 branch per lane",
-          "icon": "branch"
+          "icon": "branch",
+          "tone": "cyan"
         },
         {
           "id": "reconcile",
           "label": "Per-Item Outcome",
           "sub": "computed once, pinned",
-          "icon": "file"
+          "icon": "file",
+          "tone": "emerald"
         },
         {
           "id": "g13",
           "label": "G13 Symbol Gate",
           "sub": "catches --ours drops",
-          "icon": "check"
+          "icon": "check",
+          "tone": "amber"
         }
       ],
       "edges": [
@@ -869,11 +932,16 @@
             "fire": 14,
             "target": 16,
             "test": 9
-          }
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "NF",
+          "role": "verification"
         }
       ],
       "kind": "Unsolved",
-      "status": "Open"
+      "status": "Open",
+      "role": "infra systems",
+      "avatar": "SD"
     }
   ]
 }
