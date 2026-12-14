@@ -46,6 +46,11 @@ function readDistHtml(routeFile) {
   return html;
 }
 
+function liveChannelHtml() {
+  return readDistHtml(EXPECTED_ROUTES[1].file)
+    .replace(/<template\b[^>]*>[\s\S]*?<\/template>/gi, '');
+}
+
 describe('bndry.dev registry catalog.json contract', () => {
   it('defines >= 6 verified packages with strict zero-dep, air-gapped, and latency budgets', () => {
     assert.ok(fs.existsSync(CATALOG_PATH), `Missing catalog at ${CATALOG_PATH}`);
@@ -190,7 +195,7 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
   });
 
   it('channels page (/channels) retains all 5 original channels, interactive SVG diagram, node-pinned threads, and diagram composer', () => {
-    const html = readDistHtml(EXPECTED_ROUTES[1].file);
+    const html = liveChannelHtml();
     for (const ch of ['arch-critique', 'hook-bypasses', 'crypto-receipts', 'context-diet', 'show-your-harness']) {
       assert.ok(
         html.includes(`data-channel="${ch}"`),
@@ -201,7 +206,7 @@ describe('bndry.dev 6-page compiled Astro output contract', () => {
       'id="diagram-svg"',
       'Ask question', 'Invite', 'Members', 'name="identity"',
       'name="title"', 'name="body"', 'name="kind"', 'Post answer',
-      'data-node-id', '<option value="">All nodes</option>',
+      'data-node-id', 'id="node-select"', '<option value="">All nodes</option>',
       'id="thread-replies-list"',
       'id="thread-reply-form"',
       'id="reply-pin-node"',
@@ -430,6 +435,28 @@ function relativeLuminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function primaryColors(css, selector, vars, inheritedText) {
+  let background;
+  let text = inheritedText;
+  for (const [, selectors, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors.split(',').some(s => s.trim() === selector)) continue;
+    for (const declaration of declarations.split(';')) {
+      const match = declaration.trim().match(/^(background(?:-color)?|color)\s*:\s*(.*)$/);
+      if (match?.[1] === 'color') text = match[2];
+      else if (match) background = match[2];
+    }
+  }
+  function resolve(value) {
+    const token = value?.match(/^var\(\s*--([\w-]+)\s*\)$/)?.[1];
+    return token ? vars[token] : value;
+  }
+  const bg = resolve(background);
+  const fg = resolve(text);
+  assert.match(bg ?? '', /^#(?:[\da-f]{3}|[\da-f]{6})$/i, `Missing or unresolved ${selector} background`);
+  assert.match(fg ?? '', /^(?:white|#fff|#ffffff)$/i, `${selector} text must be white`);
+  return { bg, fg };
+}
+
 function contrastRatio(fg, bg) {
   const l1 = relativeLuminance(fg);
   const l2 = relativeLuminance(bg);
@@ -437,36 +464,28 @@ function contrastRatio(fg, bg) {
 }
 
 describe('channels-first forum polish, accessibility, contrast, and E2E flows', () => {
-  it('removes leftover diagram-tool controls from the rendered thread view and question composer', async () => {
-    const channelsHtml = readDistHtml(EXPECTED_ROUTES[1].file);
-    const threadView = channelsHtml.match(/<article[^>]*id="question"[^>]*>([\s\S]*?)<\/article>/)?.[1];
-    assert.ok(threadView, 'Missing <article id="question"> thread view on /channels');
-    for (const leftover of [
-      'System diagram',
-      'id="diagram-svg"',
-      'id="node-select"',
-      'All nodes',
-      'id="reply-pin-node"',
-      'General answer',
-      'id="copy-mermaid-btn"',
-      'data-zoom=',
-      'data-jump-node=',
-    ]) {
-      assert.ok(
-        !threadView.includes(leftover),
-        `Leftover diagram-tool control "${leftover}" still appears in <article id="question">`
-      );
-    }
-
-    const composerDialog = channelsHtml.match(/<dialog[^>]*id="composer"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
-    assert.ok(composerDialog, 'Missing <dialog id="composer"> on /channels');
-    assert.ok(!composerDialog.includes('Attach a diagram'), 'Composer dialog still shows Attach a diagram');
-    assert.ok(!composerDialog.includes('id="composer-edges"'), 'Composer dialog still shows composer-edges');
-
+  it('renders live graph filters, jumps, zoom and optional diagram composition', async () => {
+    const html = liveChannelHtml();
+    const stage = html.match(/<article[^>]*id="question"[^>]*>([\s\S]*?)<\/article>/)?.[1];
+    assert.ok(stage, 'Missing thread view');
+    for (const token of ['System diagram', 'id="diagram-svg"', 'id="copy-mermaid-btn"',
+      'data-zoom=', 'data-filter-node=', 'data-node-id=']) assert.ok(stage.includes(token), token);
+    const composer = html.match(/<dialog[^>]*id="composer"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
+    assert.match(composer, /id="composer-edges"/);
+    assert.match(composer, /data-template="mcp-sandbox"/);
     const { answers } = await import('../src/scripts/discussion.js');
-    const renderedReplies = answers(seed.threads[0].replies);
-    assert.ok(renderedReplies.includes(seed.threads[0].replies[0].body), 'Replies must still render answer text');
-    assert.ok(!renderedReplies.includes('data-jump-node'), 'answers() must not render diagram node-jump buttons');
+    const graph = seed.threads[0];
+    const renderedReplies = answers(graph.replies, graph.nodes);
+    assert.ok(renderedReplies.includes(graph.replies[0].body), 'Replies must still render answer text');
+    assert.match(renderedReplies, /data-jump-node="queue"/);
+  });
+
+  it('keeps plain answers free of pins and preserves Studies and Config copy', async () => {
+    const { answers } = await import('../src/scripts/discussion.js');
+    const plain = seed.threads.find(t => !t.nodes?.length && t.replies.length);
+    const html = answers(plain.replies, plain.nodes);
+    assert.ok(html.includes(plain.replies[0].body));
+    assert.doesNotMatch(html, /data-jump-node|data-pin-node/);
 
     const studiesHtml = readDistHtml(EXPECTED_ROUTES[4].file);
     assert.ok(!studiesHtml.includes('Critique diagram'), 'Stale "Critique diagram" copy remains on /studies');
@@ -610,7 +629,7 @@ describe('channels-first forum polish, accessibility, contrast, and E2E flows', 
   });
 
   it('meets WCAG AA contrast ratios (>= 4.5:1 text, >= 3:1 control borders and focus rings) in global.css', () => {
-    const css = fs.readFileSync(GLOBAL_CSS_PATH, 'utf8');
+    const css = fs.readFileSync(GLOBAL_CSS_PATH, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const vars = {};
     for (const match of css.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/g)) {
       vars[match[1]] = match[2];
@@ -631,14 +650,12 @@ describe('channels-first forum polish, accessibility, contrast, and E2E flows', 
       contrastRatio(vars['active'], vars['selection']) >= 4.5,
       `--active on --selection must meet 4.5:1 (got ${contrastRatio(vars['active'], vars['selection']).toFixed(2)}:1)`
     );
-    assert.ok(
-      contrastRatio('#ffffff', vars['text']) >= 4.5,
-      `Primary button white text on --text must meet 4.5:1`
-    );
-    assert.ok(
-      contrastRatio('#ffffff', '#36414f') >= 4.5,
-      `Primary button hover white text on #36414f must meet 4.5:1`
-    );
+    const primary = primaryColors(css, '.btn.primary', vars);
+    const hover = primaryColors(css, '.btn.primary:hover', vars, primary.fg);
+    for (const [selector, bg] of [['.btn.primary', primary.bg], ['.btn.primary:hover', hover.bg]]) {
+      const ratio = contrastRatio('#ffffff', bg);
+      assert.ok(ratio >= 4.5, `White on ${selector} ${bg} = ${ratio.toFixed(2)}:1 (need >= 4.5:1)`);
+    }
 
     for (const bg of surfaces) {
       const borderRatio = contrastRatio(vars['border-bright'], vars[bg]);

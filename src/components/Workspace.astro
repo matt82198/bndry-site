@@ -1,8 +1,9 @@
 ---
 import seed from '../data/threads.json';
 import { diagram, icon, mermaid } from '../scripts/diagram.js';
-import { directory, channelList, threadList, metadata, answers, byline } from '../scripts/discussion.js';
-import { kinds } from '../scripts/forum.js';
+import { directory, channelList, threadList, metadata, answers, byline, nodeFilters } from '../scripts/discussion.js';
+import { critiqueTags, kinds } from '../scripts/forum.js';
+import '../styles/diagram.css';
 import '../styles/workspace.css';
 
 const { home = false } = Astro.props;
@@ -36,7 +37,10 @@ const thread = questions[0];
   <section id="workspace">
     <div class="channel-heading">
       <h1 id="channel-name">#{channel.name}</h1>
-      <button type="button" class="btn primary" data-open="composer">Ask question</button>
+      <div class="badge-row">
+        <button type="button" class="btn sm" id="reset-local-btn" data-open="reset-local">Reset Local</button>
+        <button type="button" class="btn primary" data-open="composer">Ask question</button>
+      </div>
     </div>
     <p id="channel-topic" class="intro">{channel.topic}</p>
     <div id="membership" hidden>
@@ -46,19 +50,20 @@ const thread = questions[0];
       <button type="button" class="btn sm" data-open="invite">Invite users</button>
     </div>
     <div class="workspace-shell">
-      <aside class="rail">
+      <aside class="ws-rail">
+        <div class="ws-server-head">
+          <div class="ws-server-title">bndry // ai-nerds</div>
+          <button type="button" class="btn sm" data-open="create">Create channel</button>
+        </div>
+        <nav id="channel-links" aria-label="Channels" set:html={channelList(channels, threads, channel)}></nav>
+        <select id="switch-channel" aria-label="Switch channel"></select>
         <div class="pane-heading"><h2>Questions</h2><span id="question-count">{questions.length}</span></div>
-        <div id="ws-thread-list" set:html={threadList(questions, thread)}></div>
+        <nav id="ws-thread-list" aria-label="Channel questions" set:html={threadList(questions, thread)}></nav>
         <select id="switch-thread" aria-label="Switch question"></select>
-        <details class="channel-list">
-          <summary>Switch channel</summary>
-          <div id="channel-links" set:html={channelList(channels)}></div>
-        </details>
-        <button type="button" class="btn sm" data-open="create">Create channel</button>
       </aside>
-      <div class="stage">
-        <p id="no-questions" class="empty" hidden>There are no questions yet. Ask the first one above.</p>
-        <article id="question">
+      <p id="no-questions" class="empty" hidden>There are no questions yet. Ask the first one above.</p>
+      <article id="question">
+        <div class="ws-stage">
           <div class="subline">
             <span id="question-meta" set:html={metadata(thread)}></span>
             <button type="button" id="copy-link" data-copy="" aria-live="polite">Copy link</button>
@@ -66,22 +71,62 @@ const thread = questions[0];
           <h2 id="question-title">{thread.title}</h2>
           <div class="subline" id="byline" set:html={byline(thread)}></div>
           <p id="question-body">{thread.summary}</p>
-          <div class="pane-heading">
-            <h3>Answers <span id="thread-count-label" aria-live="polite">{thread.replies.length}</span></h3>
-          </div>
-          <div id="thread-replies-list" class="replies" set:html={answers(thread.replies)}></div>
-          <form id="thread-reply-form">
-            <label for="reply-body">Your answer</label>
-            <textarea id="reply-body" name="body" rows="3" required maxlength="8000" placeholder="Explain what you’d try and why."></textarea>
-            <div class="actions">
-              <button class="btn primary" type="submit">Post answer</button>
+          <section class="drawing" aria-label="System diagram">
+            <h3>System diagram</h3>
+            <div class="viewport" tabindex="0" aria-label="Scrollable diagram">
+              <svg id="diagram-svg" viewBox="0 0 800 420" class="diagram-svg" role="group"
+                aria-label="Select a node to filter answers" set:html={diagram(thread, false, 'room')}></svg>
             </div>
+            <div class="canvas-tools">
+              <div class="zoom">
+                <button type="button" aria-label="Zoom out" data-zoom="-1">−</button>
+                <button type="button" aria-label="Reset zoom" data-zoom="0">100%</button>
+                <button type="button" aria-label="Zoom in" data-zoom="1">+</button>
+              </div>
+              <button type="button" id="copy-mermaid-btn" data-copy={mermaid(thread)} aria-live="polite">Copy Mermaid</button>
+            </div>
+            <div class="node-filter-bar" id="node-filter-bar" role="group" aria-label="Filter and pin answers"
+              set:html={nodeFilters(thread.nodes)}></div>
+          </section>
+        </div>
+        <aside class="ws-thread-rail" aria-label="Discussion">
+          <div class="pane-heading">
+            <h3><span id="answer-heading">Critiques</span> <span id="thread-count-label" aria-live="polite">{thread.replies.length}</span></h3>
+            <select aria-label="Filter answers by node" id="node-select"><option value="">All nodes</option></select>
+          </div>
+          <div id="thread-replies-list" class="ws-replies-scroll" set:html={answers(thread.replies, thread.nodes)}></div>
+          <form id="thread-reply-form" class="reply-form">
+            <label for="reply-body">Your answer</label>
+            <div class="reply-form-row">
+              <select aria-label="Pin answer to node" id="reply-pin-node" name="pin"><option value="">General answer</option></select>
+              <select aria-label="Critique tag" id="reply-verdict" name="verdict">
+                <option value="">No verdict</option>
+                {Object.keys(critiqueTags).map(tag => <option>{tag}</option>)}
+              </select>
+            </div>
+            <textarea id="reply-body" name="body" rows="3" required maxlength="8000" placeholder="Explain what you’d try and why."></textarea>
+            <details id="reply-example">
+              <summary>Include code</summary>
+              <textarea aria-label="Code example" name="code" rows="3" maxlength="8000"></textarea>
+            </details>
+            <button class="btn primary" type="submit">Post answer</button>
             <output role="status"></output>
           </form>
-        </article>
-      </div>
+        </aside>
+      </article>
     </div>
   </section>
+  <dialog id="reset-local" aria-labelledby="reset-title">
+    <form>
+      <h2 id="reset-title">Reset Local</h2>
+      <p>Remove your local answers, reactions and questions in this channel? Questions with replies from other people will stay. Memberships and other channels are unchanged.</p>
+      <output role="alert"></output>
+      <div class="actions">
+        <button type="button" class="btn" data-cancel autofocus>Cancel</button>
+        <button type="submit" class="btn primary">Reset Local</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="invite" aria-labelledby="invite-title">
     <form>
       <h2 id="invite-title">Invite users</h2>
@@ -97,17 +142,24 @@ const thread = questions[0];
       <label>Title<input name="title" maxlength="160" required autofocus placeholder="What do you need help with?" /></label>
       <label>Kind<select name="kind">{kinds.map(kind => <option>{kind}</option>)}</select></label>
       <label>Question<textarea name="body" rows="5" maxlength="8000" required placeholder="What happened? What have you tried?"></textarea></label>
+      <div class="badge-row" role="group" aria-label="Starter templates">
+        <button type="button" class="btn sm" data-template="merge-train">Merge train</button>
+        <button type="button" class="btn sm" data-template="mcp-sandbox">MCP sandbox</button>
+        <button type="button" class="btn sm" data-template="rag-gate">RAG gate</button>
+      </div>
+      <details id="attachment">
+        <summary>Attach a diagram (optional)</summary>
+        <label>Connections<textarea id="composer-edges" name="edges" rows="3" maxlength="1500" placeholder="[Client] -> [Server] : request"></textarea></label>
+        <p>Use one connection per line and up to six nodes. Use --&gt; for a dashed line.</p>
+        <div id="composer-preview" inert hidden>
+          <svg class="diagram-svg" id="preview-svg" role="img" aria-label="Diagram preview"></svg>
+        </div>
+        <p id="preview-error" role="status"></p>
+      </details>
       <output role="alert"></output>
       <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Post question</button></div>
     </form>
   </dialog>
-  <template id="legacy-diagram-compat">
-    <svg id="diagram-svg" set:html={diagram(thread)}></svg>
-    <button type="button" id="copy-mermaid-btn" data-copy={mermaid(thread)}>Copy Mermaid</button>
-    <select id="node-select"><option value="">All nodes</option></select>
-    <select id="reply-pin-node"><option value="">General answer</option></select>
-    <textarea id="composer-edges"></textarea>
-  </template>
 )}
 <dialog id="create" aria-labelledby="create-title">
   <form>
