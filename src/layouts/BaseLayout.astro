@@ -34,7 +34,11 @@ const resources = [
     <header class="site-header">
       <div class="container wide header-inner">
         <a href="/" class="brand" aria-label="bndry.dev home">
-          <img src="/favicon.svg" alt="" width="29" height="29" />bndry.dev
+          <span class="brand-mark" aria-hidden="true">
+            <img src="/favicon.svg" alt="" width="26" height="26" />
+          </span>
+          <span>bndry.dev</span>
+          <span class="brand-badge">free · open</span>
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
