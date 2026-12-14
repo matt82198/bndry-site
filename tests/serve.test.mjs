@@ -14,9 +14,9 @@ function fixture(t) {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  async function start(database) {
+  async function start(database, trustProxy) {
     const child = spawn(process.execPath, ['server/serve.mjs'], {
-      env: { ...process.env, PORT: '0', BNDRY_DB_PATH: database },
+      env: { ...process.env, PORT: '0', BNDRY_DB_PATH: database, BNDRY_TRUST_PROXY: trustProxy },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -40,6 +40,40 @@ function fixture(t) {
   return { database: join(dir, 'nested', 'feed.sqlite'), start };
 }
 
+const entry = {
+  kind: 'vector', target: 'mbt:v2', handle: '@robin', title: 'Missing path',
+  note: 'Checked on disk', payload: { query: 'missing.txt', expected: 'absence' },
+};
+
+const https = origin => ({ Origin: origin.replace(/^http:/, 'https:') });
+const http = origin => ({ Origin: origin });
+const foreign = () => ({ Origin: 'https://other.example' });
+const forwarded = { 'X-Forwarded-Proto': 'https' };
+for (const [name, trustProxy, originHeaders, headers, status] of [
+  ['accepts HTTPS from a trusted proxy', '1', https, forwarded, 201],
+  ['ignores forwarded HTTPS by default', undefined, https, forwarded, 403],
+  ['ignores forwarded HTTPS when disabled', '0', https, forwarded, 403],
+  ['rejects a foreign origin behind a trusted proxy', '1', foreign, forwarded, 403],
+  ['rejects a foreign origin by default', undefined, foreign, forwarded, 403],
+  ['ignores a spoofed forwarded host', '1', foreign, { ...forwarded, 'X-Forwarded-Host': 'other.example' }, 403],
+  ['requires a scheme header for proxied HTTPS', '1', https, {}, 403],
+  ['rejects ambiguous forwarded HTTPS', '1', https, { 'X-Forwarded-Proto': 'https, http' }, 403],
+  ['rejects an HTTP origin on forwarded HTTPS', '1', http, forwarded, 403],
+  ['accepts plain same-origin HTTP without forwarding', '1', http, {}, 201],
+  ['accepts a missing origin behind a trusted proxy', '1', () => ({}), forwarded, 201],
+]) {
+  test('contribution POST ' + name, async t => {
+    const { database, start } = fixture(t);
+    const host = await start(database, trustProxy);
+    assert.ok(host.origin, host.errors);
+    const response = await fetch(host.origin + '/api/contributions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...originHeaders(host.origin), ...headers },
+      body: JSON.stringify(entry),
+    });
+    assert.equal(response.status, status);
+  });
+}
+
 test('the Node host serves Astro and reads a same-origin contribution after restart', async t => {
   const { database, start } = fixture(t);
   const host = await start(database);
@@ -49,10 +83,6 @@ test('the Node host serves Astro and reads a same-origin contribution after rest
   assert.match(page.headers.get('content-type'), /^text\/html/);
   assert.equal(await page.text(), readFileSync('dist/primitives/index.html', 'utf8'));
   assert.equal((await fetch(host.origin + '/health')).status, 200);
-  const entry = {
-    kind: 'vector', target: 'mbt:v2', handle: '@robin', title: 'Missing path',
-    note: 'Checked on disk', payload: { query: 'missing.txt', expected: 'absence' },
-  };
   const response = await fetch(host.origin + '/api/contributions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: host.origin },
     body: JSON.stringify(entry),

@@ -35,6 +35,41 @@ test('Fly keeps SQLite directly inside the only volume', () => {
   assert.equal(posix.dirname(posix.normalize(file)), mounts[0].destination);
 });
 
+test('Fly enables HTTPS forwarding for the contribution handler', () => {
+  assert.equal(readConfig().env.BNDRY_TRUST_PROXY, '1');
+});
+
+function runtimeInstructions() {
+  const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+  return dockerfile.split(/^FROM /m).at(-1).split(/\r?\n/).map(line => line.trim());
+}
+
+test('the image prepares the SQLite directory before switching to node', () => {
+  const dir = posix.dirname(readConfig().env.BNDRY_DB_PATH);
+  const runtime = runtimeInstructions();
+  const user = runtime.findIndex(line => line.startsWith('USER '));
+  assert.equal(runtime[user], 'USER node');
+  const commands = runtime.slice(0, user).filter(line => line.startsWith('RUN '))
+    .flatMap(line => line.slice(4).split(/\s*&&\s*/));
+  const mkdir = commands.indexOf('mkdir ' + dir);
+  assert.ok(mkdir >= 0);
+  assert.ok(commands.indexOf('chown node:node ' + dir) > mkdir);
+});
+
+test('the container fixes mount ownership before dropping privileges to run the server', () => {
+  const dir = readConfig().mounts[0].destination;
+  const runtime = runtimeInstructions();
+  assert.equal(runtime.findLast(line => line.startsWith('USER ')), 'USER root');
+  const entry = runtime.findLast(line => line.startsWith('ENTRYPOINT '));
+  const [shell, flag, script, arg0] = JSON.parse(entry.slice('ENTRYPOINT '.length));
+  assert.deepEqual([shell, flag, arg0], ['sh', '-c', '--']);
+  assert.deepEqual(script.split(/\s*&&\s*/), [
+    'chown node:node ' + dir,
+    'chmod u+rwx ' + dir,
+    'exec setpriv --reuid=node --regid=node --init-groups "$@"',
+  ]);
+});
+
 test('Fly uses the default Node port and probes the live SQLite health route', async t => {
   const config = readConfig();
   const [check] = config['http_service.checks'];

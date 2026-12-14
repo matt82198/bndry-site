@@ -33,15 +33,18 @@ function unpack({ id, createdAt, body }) {
   return { ...JSON.parse(body), id, createdAt };
 }
 
-function sameOrigin(req) {
+function sameOrigin(req, trustProxy) {
   const { origin, host, 'sec-fetch-site': site } = req.headers;
   if (site && site !== 'same-origin' && site !== 'none') return false;
-  const scheme = req.socket.encrypted ? 'https' : 'http';
+  // Only the scheme can come from the proxy. Always compare against the request Host.
+  const forwardedHttps = trustProxy && req.headers['x-forwarded-proto'] === 'https';
+  const scheme = req.socket.encrypted || forwardedHttps ? 'https' : 'http';
   return !origin || origin === scheme + '://' + host;
 }
 
 // Mount once on the same local HTTP server as the static site. Keep the DB out of dist and public.
 export function createContributionsHandler({ database = join(homedir(), '.bndry-contributions.sqlite') } = {}) {
+  const trustProxy = process.env.BNDRY_TRUST_PROXY === '1';
   let store;
   const writes = new Map();
   function storage() {
@@ -57,7 +60,7 @@ export function createContributionsHandler({ database = join(homedir(), '.bndry-
 
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname !== '/api/contributions') return send(404, { error: 'Not found.' });
-    if (!sameOrigin(req)) return send(403, { error: 'Use the same origin.' });
+    if (!sameOrigin(req, trustProxy)) return send(403, { error: 'Use the same origin.' });
     if (req.method === 'GET') {
       const kind = url.searchParams.get('kind');
       const target = url.searchParams.get('target');
