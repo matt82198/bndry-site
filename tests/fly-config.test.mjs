@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { Server } from 'node:http';
+import { join, posix } from 'node:path';
+import { test } from 'node:test';
+
+// Only the tables, table arrays and scalar values used in fly.toml.
+function readConfig() {
+  const config = {};
+  let table = config;
+  for (const raw of readFileSync(new URL('../fly.toml', import.meta.url), 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const array = line.match(/^\[\[([\w.]+)\]\]$/);
+    const section = line.match(/^\[([\w.]+)\]$/);
+    if (array) {
+      table = {};
+      (config[array[1]] ??= []).push(table);
+    } else if (section) {
+      table = config[section[1]] = {};
+    } else {
+      const [, key, value] = line.match(/^(\w+)\s*=\s*(.+)$/);
+      table[key] = JSON.parse(value);
+    }
+  }
+  return config;
+}
+
+test('Fly keeps SQLite directly inside the only volume', () => {
+  const { mounts, env } = readConfig();
+  assert.equal(mounts.length, 1);
+  const file = env.BNDRY_DB_PATH;
+  assert.ok(posix.isAbsolute(file));
+  assert.equal(posix.dirname(posix.normalize(file)), mounts[0].destination);
+});
+
+test('Fly uses the default Node port and probes the live SQLite health route', async t => {
+  const config = readConfig();
+  const [check] = config['http_service.checks'];
+  assert.equal(config.http_service.force_https, true);
+  assert.equal(check.method, 'GET');
+  assert.equal(check.path, '/health');
+
+  // Observe the real default without competing for port 8080 on the test host.
+  const dir = mkdtempSync(join('.astro', 'fly-'));
+  const env = process.env;
+  let server;
+  t.after(async () => {
+    process.env = env;
+    if (server) await new Promise(resolve => server.close(resolve));
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  process.env = { ...env, BNDRY_DB_PATH: join(dir, 'test.sqlite') };
+  delete process.env.PORT;
+  const listen = Server.prototype.listen;
+  t.mock.method(Server.prototype, 'listen', function (port) {
+    assert.equal(config.http_service.internal_port, port);
+    server = this;
+    return listen.call(this, 0, '127.0.0.1');
+  });
+  await import('../server/serve.mjs');
+  if (!server.listening) await once(server, 'listening');
+  const response = await fetch('http://127.0.0.1:' + server.address().port + check.path);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'ok');
+});
