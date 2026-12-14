@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Contributions from '../components/Contributions.astro';
 import catalog from '../data/catalog.json';
 
 const packages = catalog.packages;
@@ -16,11 +17,11 @@ const packages = catalog.packages;
 
     <div class="panel hub-controls">
       <div class="hub-search-wrap">
-        <label for="hub-search" class="sr-only">Search packages or capabilities</label>
+        <label for="hub-search" class="sr-only">Search packages, capabilities or proposals</label>
         <input
           id="hub-search"
           type="search"
-          placeholder="Search packages, capabilities or source files"
+          placeholder="Search packages, capabilities or proposals"
           autocomplete="off"
         />
       </div>
@@ -30,8 +31,10 @@ const packages = catalog.packages;
         <button type="button" class="btn sm" aria-pressed="false" data-filter-plane="plane-2">Plane 2: Stateful Enforcement</button>
         <button type="button" class="btn sm" aria-pressed="false" data-filter-plane="plane-3">Plane 3: Cryptographic Trust</button>
       </div>
-      <div id="hub-count" aria-live="polite" class="mono-dim">
-        Showing {packages.length} of {packages.length} verified packages
+      <div class="badge-row hub-totals">
+        <span id="hub-count" aria-live="polite" class="mono-dim">Showing {packages.length} of {packages.length} verified packages</span>
+        <a id="proposal-count" class="meta" href="#community-heading" aria-live="polite">Community proposals</a>
+        <a href="#contribute">Propose a rule pack</a>
       </div>
     </div>
 
@@ -48,19 +51,21 @@ const packages = catalog.packages;
               <h2 class="pkg-title">{pkg.name}</h2>
               <div class="pkg-alias">alias: <code>{pkg.legacyAlias}</code></div>
             </div>
-            <span class="meta">
+            <span class={`pill ${pkg.plane === 'plane-2' ? 'amber' : pkg.plane === 'plane-1' ? 'cyan' : 'emerald'}`}>
               v{pkg.version}
             </span>
           </div>
 
           <div class="badge-row" style="margin: 0.7rem 0;">
-            <span class="meta">{pkg.planeLabel}</span>
+            <span class="pill">{pkg.planeLabel}</span>
+            <span class="pill emerald">0 deps</span>
+            <span class="pill emerald">network.hosts: []</span>
             {pkg.isRuntimeHook ? (
-              <span class="meta">{pkg.latencyMs} ms hook</span>
+              <span class="pill cyan">{pkg.latencyMs} ms hook</span>
             ) : (
-              <span class="meta">{pkg.license}</span>
+              <span class="pill">{pkg.license}</span>
             )}
-            <span class="meta">{pkg.testsLabel}</span>
+            <span class="pill">{pkg.testsLabel}</span>
           </div>
 
           <p class="pkg-summary">{pkg.summary}</p>
@@ -95,12 +100,50 @@ const packages = catalog.packages;
 
   <!-- Rule-Pack Contribution & CI Budget Contract -->
   <section class="section" id="contribute">
-    <h2>Submitting a rule pack</h2>
+    <h2>Propose a rule pack</h2>
     <p class="lead">
-      Include a failing reproduction, a passing test after the fix and a timing check for the <code>&lt; 5 ms</code> hook budget.
+      Show how to reproduce the failure and what changes after the fix. Reports are unverified and stay separate from the verified catalog.
     </p>
 
-    <div class="grid-2">
+    <div class="grid-2 proposals">
+      <form id="pack-form" class="panel">
+        <label>Enforcement plane
+          <select name="plane">
+            <option value="plane-1">Plane 1: JIT Policy</option>
+            <option value="plane-2">Plane 2: Stateful Enforcement</option>
+            <option value="plane-3">Plane 3: Cryptographic Trust</option>
+          </select>
+        </label>
+        <label>Pack slug
+          <input name="slug" maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="check-path" />
+        </label>
+        <label>Before the rule
+          <textarea name="before" maxlength="1000" rows="3" required placeholder="Steps to reproduce and the failing result"></textarea>
+        </label>
+        <label>After the rule
+          <textarea name="after" maxlength="1000" rows="3" required placeholder="Same test and the passing result"></textarea>
+        </label>
+        <div class="grid-2">
+          <label>Reported runtime (ms)
+            <input name="latencyMs" type="number" min="0" step="any" required placeholder="Below 5 ms" />
+          </label>
+          <label>Network hosts (must be empty)
+            <input name="hosts" value="[]" required pattern="\[\s*\]" title="Use an empty array []" />
+          </label>
+        </div>
+        <div class="badge-row">
+          <button class="btn primary" type="submit">Add details and preview</button>
+          <a href="#checks">Review required checks</a>
+        </div>
+      </form>
+      <div>
+        <Contributions kind="pack" target="plane-1" />
+        <p id="other-status" role="status"></p>
+        <div id="other-planes"></div>
+      </div>
+    </div>
+
+    <div class="grid-2 section" id="checks">
       <div class="panel card-flex">
         <h3>Required checks</h3>
         <div class="table-wrap">
@@ -160,8 +203,7 @@ const packages = catalog.packages;
 }`}</code></pre>
         </div>
         <div class="callout amber" style="margin-bottom: 0;">
-          <strong>Friction vs. Safety Rule:</strong> Any plugin exceeding the <code>5 ms</code> runtime hook ceiling
-          or adding external npm/pip dependencies is rejected automatically so engineers never disable gates.
+          Keep each hook below <code>5 ms</code> and use no external npm or pip dependencies.
         </div>
       </div>
     </div>
@@ -200,7 +242,26 @@ const packages = catalog.packages;
       align-items: flex-start;
       gap: 0.75rem;
     }
-    .pkg-top > .meta { flex-shrink: 0; }
+    .pkg-top > .pill { flex-shrink: 0; }
+    .pill {
+      display: inline-flex;
+      font: 12px/1.45 var(--font-mono);
+      padding: 0.17rem 0.54rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pill.cyan { color: var(--active); }
+    .pill:is(.amber, .cyan, .emerald) { border-color: currentColor; }
+    .hub-totals { gap: 14px; font-size: 14px; }
+    .hub-totals a:last-child { margin-left: auto; font-weight: 600; }
+    .proposals { align-items: start; }
+    .proposals :global(.contributions) { margin-top: 0; }
+    #pack-form, #pack-form label { display: grid; gap: 14px; font-size: 14px; }
+    #pack-form label { gap: 5px; font-weight: 600; min-width: 0; }
+    #pack-form :is(input, textarea, select) { width: 100%; font-size: 16px; font-weight: 400; }
+    #other-planes :global(article) { margin-top: 12px; overflow-wrap: anywhere; }
+    #other-planes :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; }
     .pkg-title {
       font-family: var(--font-mono);
       font-size: 1.12rem;
@@ -235,7 +296,7 @@ const packages = catalog.packages;
     .hub-controls { padding: 16px; }
     @media (min-width: 1050px) {
       .hub-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-      #hub-count { grid-column: 1/-1; }
+      .hub-totals { grid-column: 1/-1; }
     }
   </style>
 
@@ -243,10 +304,11 @@ const packages = catalog.packages;
     let activePlane = 'all';
     const searchEl = document.getElementById('hub-search');
     const countEl = document.getElementById('hub-count');
-    const cards = Array.from(document.querySelectorAll('[data-pkg-id]'));
+    const proposalCount = document.getElementById('proposal-count');
 
     function applyFilter() {
       const q = (searchEl?.value || '').trim().toLowerCase();
+      const cards = document.querySelectorAll('[data-pkg-id]');
       let visible = 0;
       for (const card of cards) {
         const planeMatch = activePlane === 'all' || card.getAttribute('data-plane') === activePlane;
@@ -258,6 +320,13 @@ const packages = catalog.packages;
       if (countEl) {
         countEl.textContent = `Showing ${visible} of ${cards.length} verified packages`;
       }
+      let reports = 0;
+      for (const card of document.querySelectorAll('[data-contribution]')) {
+        const planeMatch = activePlane === 'all' || card.getAttribute('data-plane') === activePlane;
+        card.hidden = !planeMatch || !card.textContent.toLowerCase().includes(q);
+        if (!card.hidden) reports++;
+      }
+      proposalCount.textContent = `${reports} unverified proposal${reports === 1 ? '' : 's'}`;
     }
 
     document.querySelectorAll('[data-filter-plane]').forEach((btn) => {
@@ -273,5 +342,114 @@ const packages = catalog.packages;
     });
 
     searchEl?.addEventListener('input', applyFilter);
+    const feed = document.querySelector('[data-contributions]');
+    feed.addEventListener('contributions:render', applyFilter);
+    feed.addEventListener('registry:updated', applyFilter);
+  </script>
+
+  <script>
+    import { list, wireContributions } from '../scripts/contributions.js';
+
+    const community = document.querySelector<HTMLElement>('[data-contributions]')!;
+    const share = community.querySelector<HTMLButtonElement>('[data-share]')!;
+    const form = document.querySelector<HTMLFormElement>('#pack-form')!;
+    const plane = form.querySelector('select')!;
+    const slug = form.querySelector<HTMLInputElement>('[name=slug]')!;
+    const before = form.querySelector<HTMLTextAreaElement>('[name=before]')!;
+    const after = form.querySelector<HTMLTextAreaElement>('[name=after]')!;
+    const latencyMs = form.querySelector<HTMLInputElement>('[name=latencyMs]')!;
+    const hosts = form.querySelector<HTMLInputElement>('[name=hosts]')!;
+    const buttons = document.querySelectorAll<HTMLButtonElement>('[data-filter-plane]');
+    const other = document.getElementById('other-planes')!;
+    const message = document.getElementById('other-status')!;
+    const template = community.querySelector<HTMLTemplateElement>('[data-example]')!;
+    document.getElementById('community-heading')!.textContent = 'Community proposals';
+
+    latencyMs.addEventListener('input', () => {
+      latencyMs.setCustomValidity(latencyMs.valueAsNumber >= 5 ? 'Report a runtime below 5 ms.' : '');
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      share.click();
+    });
+    share.addEventListener('click', event => {
+      if (share.textContent !== 'Resume draft' && !form.reportValidity()) event.stopImmediatePropagation();
+    });
+
+    const controller = wireContributions(community, () => ({
+      slug: slug.value, before: before.value, after: after.value,
+      latencyMs: latencyMs.valueAsNumber, hosts: JSON.parse(hosts.value),
+    }));
+
+    function loadPack({ target, payload }) {
+      if (target !== plane.value) {
+        plane.value = target;
+        controller.setTarget(target);
+        refreshOthers();
+      }
+      slug.value = payload.slug;
+      before.value = payload.before;
+      after.value = payload.after;
+      latencyMs.valueAsNumber = payload.latencyMs;
+      latencyMs.setCustomValidity('');
+      hosts.value = JSON.stringify(payload.hosts);
+      slug.focus();
+    }
+    community.addEventListener('contribution:load', event => loadPack((event as CustomEvent).detail));
+
+    // The shared controller owns the selected plane. In All, include the other
+    // two read-only feeds without mounting extra dialogs or using an "all" API target.
+    let generation = 0;
+    async function refreshOthers() {
+      const version = ++generation;
+      other.replaceChildren();
+      message.textContent = '';
+      community.dispatchEvent(new Event('registry:updated'));
+      if (!document.querySelector('[data-filter-plane="all"][aria-pressed="true"]')) return;
+      const targets = Array.from(plane.options, option => option.value).filter(id => id !== plane.value);
+      const results = await Promise.allSettled(targets.map(id => list('pack', id)));
+      if (version !== generation) return;
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          message.textContent = 'Some planes could not load. Try Refresh.';
+          continue;
+        }
+        for (const entry of result.value) {
+          const card = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+          card.classList.add('panel');
+          card.dataset.plane = entry.target;
+          card.dataset.recordId = entry.id;
+          card.querySelector('[data-handle]')!.textContent = entry.handle;
+          card.querySelector('.meta')!.textContent = 'Unverified · ' + entry.target;
+          const time = card.querySelector('time')!;
+          time.dateTime = entry.createdAt;
+          time.textContent = new Date(entry.createdAt).toLocaleString();
+          card.querySelector('h3')!.textContent = entry.title;
+          card.querySelector('[data-note]')!.textContent = entry.note;
+          card.querySelector('pre')!.textContent = JSON.stringify(entry.payload, null, 2);
+          const load = card.querySelector('[data-load]')!;
+          load.setAttribute('aria-label', 'Load example ' + entry.title);
+          load.addEventListener('click', () => loadPack(entry));
+          other.append(card);
+        }
+      }
+      community.dispatchEvent(new Event('registry:updated'));
+    }
+    community.addEventListener('contributions:render', () => {
+      for (const card of community.querySelectorAll<HTMLElement>('[data-contribution]')) {
+        card.querySelector('.meta')!.textContent = 'Unverified · ' + card.dataset.plane;
+      }
+    }, { capture: true });
+    buttons.forEach(button => button.addEventListener('click', () => {
+      const target = button.dataset.filterPlane!;
+      if (target !== 'all') plane.value = target;
+      controller.setTarget(plane.value);
+      refreshOthers();
+    }));
+    plane.addEventListener('change', () => {
+      document.querySelector<HTMLButtonElement>(`[data-filter-plane="${plane.value}"]`)!.click();
+    });
+    community.querySelector('[data-refresh]')!.addEventListener('click', refreshOthers);
+    refreshOthers();
   </script>
 </BaseLayout>

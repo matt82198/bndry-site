@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Contributions from '../components/Contributions.astro';
 ---
 
 <BaseLayout
@@ -9,21 +10,34 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 >
   <section id="merkle-explorer">
     <h1>Crypto lab</h1>
-    <p class="lead">Explore the Merkle proofs discussed in <a href="/channels?thread=merkle-absence-witness">#crypto-receipts</a>. Choose a path to inspect its SHA-256 digest or the adjacent keys that prove its absence from the manifest.</p>
+    <p class="lead">Replay a worked example from <a href="/channels?thread=merkle-absence-witness">#crypto-receipts</a>. Choose a path or enter your own to compare your prediction with the six keys in this bundled manifest.</p>
     <div class="panel">
       <div class="explorer-bar">
         <label for="merkle-key-select" class="mono-dim" style="color: var(--text-muted);">
-          Manifest path
+          Preset
         </label>
         <select id="merkle-key-select" class="merkle-select">
-          <option value="src/auth/login.ts">src/auth/login.ts (PRESENT — verify inclusion)</option>
-          <option value="plugins/permissions/hooks/register.js">plugins/permissions/hooks/register.js (PRESENT — verify inclusion)</option>
-          <option value="tools/verify_receipt.py">tools/verify_receipt.py (PRESENT — verify inclusion)</option>
-          <option value=".claude/settings.json">.claude/settings.json (ABSENT — prove untouched via NeighborWitness)</option>
-          <option value=".git/hooks/pre-push">.git/hooks/pre-push (ABSENT — prove untouched via NeighborWitness)</option>
-          <option value="secrets/prod.env">secrets/prod.env (ABSENT — prove untouched via NeighborWitness)</option>
+          <option value="src/auth/login.ts" data-expected="inclusion">src/auth/login.ts (present)</option>
+          <option value="plugins/permissions/hooks/register.js" data-expected="inclusion">plugins/permissions/hooks/register.js (present)</option>
+          <option value="tools/verify_receipt.py" data-expected="inclusion">tools/verify_receipt.py (present)</option>
+          <option value=".claude/settings.json" data-expected="absence">.claude/settings.json (absent)</option>
+          <option value=".git/hooks/pre-push" data-expected="absence">.git/hooks/pre-push (absent)</option>
+          <option value="secrets/prod.env" data-expected="absence">secrets/prod.env (absent)</option>
+          <option value="">Custom path</option>
         </select>
-        <span id="merkle-status-pill" class="meta emerald">Computing SHA-256...</span>
+        <span id="merkle-source" class="meta"></span>
+      </div>
+      <div class="explorer-bar query-bar">
+        <label>Manifest path
+          <textarea id="merkle-query" rows="1" required maxlength="512" spellcheck="false" placeholder="Enter a custom path">src/auth/login.ts</textarea>
+        </label>
+        <label>Expected result
+          <select id="merkle-expected">
+            <option value="inclusion">Inclusion</option>
+            <option value="absence">Absence</option>
+          </select>
+        </label>
+        <span id="merkle-status-pill" class="pill" role="status">Computing SHA-256…</span>
       </div>
 
       <div class="grid-2" style="margin-top: 1rem;">
@@ -52,6 +66,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </div>
   </section>
+
+  <Contributions kind="vector" target="mbt:v2" />
 
   <!-- 5 Core Primitives Reference Specs -->
   <section class="section">
@@ -168,6 +184,21 @@ Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)
       font-family: var(--font-mono);
       font-size: 0.83rem;
     }
+    .query-bar { margin-top: 12px; align-items: end; }
+    .query-bar label { display: grid; min-width: 0; gap: 4px; font-size: 14px; font-weight: 600; }
+    .query-bar label:first-child { flex: 1 1 260px; }
+    .query-bar :is(textarea, select) { font: 15px/1.5 var(--font-mono); }
+    .pill {
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      font: 600 13px/1.5 var(--font-mono);
+      padding: 6px 12px;
+      align-self: center;
+      background: var(--surface);
+    }
+    .pill.cyan { color: var(--active); }
+    .pill.crimson { border-width: 2px; }
+    .code-window.tall pre { max-height: 460px; }
     .primitives-stack {
       display: flex;
       flex-direction: column;
@@ -187,141 +218,72 @@ Boundary(k, L)       = SHA256(b"mbt:v2:boundary\\x00" || frame(u64be(L), utf8(k)
     }
   </style>
 
-  <script is:inline>
-    const MANIFEST = [
-      { key: '.claude/CLAUDE.md', value_hash: '2a9f4b18e7c30d6a54f218c9b0e4a1d7f63b8c2e9014d7a5b3c6e8f1024a9d31' },
-      { key: 'README.md', value_hash: '6c1e8d42a5b9f037e2d14c8a7b90f3e61d2a4c8b9e0f1a2b3c4d5e6f708192a3' },
-      { key: 'plugins/permissions/hooks/register.js', value_hash: '680c3bd6d5094535c22e09d86466e32537dfa7de9a12b4c5d6e7f8091a2b3c4d' },
-      { key: 'src/auth/login.ts', value_hash: '9d4e7f12a3b5c6d8e9f0123456789abcdef0123456789abcdef0123456789abc' },
-      { key: 'tests/test_verify_receipt.py', value_hash: '4b8c2a1e9f0d7c6b5a4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a' },
-      { key: 'tools/verify_receipt.py', value_hash: 'f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778899aabbccddeeff00' }
-    ].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  <script>
+    import { wireContributions } from '../scripts/contributions.js';
+    import { replayProof } from '../scripts/proof-example.js';
 
-    const enc = new TextEncoder();
+    const community = document.querySelector<HTMLElement>('[data-contributions]')!;
+    const presets = document.querySelector<HTMLSelectElement>('#merkle-key-select')!;
+    const path = document.querySelector<HTMLTextAreaElement>('#merkle-query')!;
+    const expected = document.querySelector<HTMLSelectElement>('#merkle-expected')!;
+    const status = document.getElementById('merkle-status-pill')!;
+    const proof = document.getElementById('merkle-proof-out')!;
+    const source = document.getElementById('merkle-source')!;
+    const payload = () => ({ query: path.value.trim(), expected: expected.value });
 
-    function u64be(n) {
-      const buf = new Uint8Array(8);
-      let v = BigInt(n);
-      for (let i = 7; i >= 0; i--) {
-        buf[i] = Number(v & 0xffn);
-        v >>= 8n;
+    let version = 0;
+    async function render() {
+      const current = ++version;
+      const vector = payload();
+      status.className = 'pill';
+      proof.textContent = '';
+      if (!vector.query) {
+        status.textContent = 'Enter a path to replay.';
+        return;
       }
-      return buf;
-    }
-
-    function concatBytes(parts) {
-      const total = parts.reduce((acc, p) => acc + p.length, 0);
-      const out = new Uint8Array(total);
-      let off = 0;
-      for (const p of parts) {
-        out.set(p, off);
-        off += p.length;
-      }
-      return out;
-    }
-
-    function frameParts(parts) {
-      const chunks = [u64be(parts.length)];
-      for (const p of parts) {
-        chunks.push(u64be(p.length), p);
-      }
-      return concatBytes(chunks);
-    }
-
-    async function sha256Hex(bytes) {
-      if (globalThis.crypto && crypto.subtle) {
-        const digest = await crypto.subtle.digest('SHA-256', bytes);
-        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-      }
-      let h1 = 0x811c9dc5;
-      for (const b of bytes) {
-        h1 ^= b;
-        h1 = Math.imul(h1, 0x01000193) >>> 0;
-      }
-      return h1.toString(16).padStart(8, '0').repeat(8);
-    }
-
-    async function hashLeaf(key, valueHash) {
-      const prefix = enc.encode('mbt:v2:leaf\x00');
-      return sha256Hex(concatBytes([prefix, frameParts([enc.encode(key), enc.encode(valueHash)])]));
-    }
-
-    async function hashInternal(childHashes) {
-      const prefix = enc.encode('mbt:v2:internal\x00');
-      return sha256Hex(concatBytes([prefix, frameParts(childHashes.map((h) => enc.encode(h)))]));
-    }
-
-    async function hashRoot(nodeHash, fanout = 30, minSize = 7, maxSize = 53) {
-      const prefix = enc.encode('mbt:v2:root\x00');
-      return sha256Hex(concatBytes([
-        prefix,
-        frameParts([u64be(fanout), u64be(minSize), u64be(maxSize), enc.encode(nodeHash)])
-      ]));
-    }
-
-    async function renderMerkle(queryKey) {
-      const leaves = [];
-      for (const item of MANIFEST) {
-        const leafHash = await hashLeaf(item.key, item.value_hash);
-        leaves.push({ ...item, leafHash });
-      }
-      const internalHash = await hashInternal(leaves.map((l) => l.leafHash));
-      const rootHash = await hashRoot(internalHash);
-
-      document.getElementById('merkle-root-out').textContent = JSON.stringify({
-        domain_version: 'mbt:v2',
-        fanout: 30,
-        min_size: 7,
-        max_size: 53,
-        leaf_count: leaves.length,
-        root: rootHash
-      }, null, 2);
-
-      document.getElementById('merkle-manifest-out').textContent = leaves
-        .map((l, idx) => `[${idx}] ${l.key}\n    leaf=${l.leafHash.slice(0, 32)}...`)
-        .join('\n');
-
-      const exactIdx = leaves.findIndex((l) => l.key === queryKey);
-      const pill = document.getElementById('merkle-status-pill');
-
-      if (exactIdx >= 0) {
-        const hit = leaves[exactIdx];
-        pill.textContent = 'Inclusion verified';
-        pill.className = 'meta emerald';
-        document.getElementById('merkle-proof-out').textContent = JSON.stringify({
-          operation: 'prove(tree, key) -> verify(root, key, value_hash, proof)',
-          status: 'INCLUDED',
-          key: hit.key,
-          value_hash: hit.value_hash,
-          leaf_index: exactIdx,
-          leaf_digest: hit.leafHash,
-          sibling_count: leaves.length - 1,
-          reconstructed_root: rootHash,
-          verified: true
-        }, null, 2);
-      } else {
-        let insertIdx = leaves.findIndex((l) => l.key > queryKey);
-        if (insertIdx === -1) insertIdx = leaves.length;
-        const pred = insertIdx > 0 ? leaves[insertIdx - 1] : null;
-        const succ = insertIdx < leaves.length ? leaves[insertIdx] : null;
-        pill.textContent = 'Absence verified';
-        pill.className = 'meta emerald';
-        document.getElementById('merkle-proof-out').textContent = JSON.stringify({
-          operation: 'prove_absence(tree, key) -> verify_absence(root, key, proof)',
-          status: 'CRYPTOGRAPHICALLY_ABSENT',
-          target_key: queryKey,
-          ordering_invariant: `${pred ? pred.key : '-INF'} < ${queryKey} < ${succ ? succ.key : '+INF'}`,
-          predecessor_witness: pred ? { key: pred.key, leaf_index: insertIdx - 1, leaf_digest: pred.leafHash } : null,
-          successor_witness: succ ? { key: succ.key, leaf_index: insertIdx, leaf_digest: succ.leafHash } : null,
-          are_adjacent: true,
-          reconstructed_root: rootHash,
-          verified: true
-        }, null, 2);
+      status.textContent = 'Computing SHA-256…';
+      try {
+        const result = await replayProof(vector);
+        if (current !== version) return;
+        document.getElementById('merkle-root-out')!.textContent = JSON.stringify(result.root, null, 2);
+        document.getElementById('merkle-manifest-out')!.textContent = result.manifest;
+        proof.textContent = JSON.stringify(result.trace, null, 2);
+        const { matches, observed } = result;
+        status.className = 'pill ' + (matches ? (observed === 'inclusion' ? 'emerald' : 'cyan') : 'crimson');
+        status.textContent = `${matches ? 'Match' : 'Mismatch'} · Expected ${vector.expected} · Observed ${observed}`;
+      } catch {
+        if (current !== version) return;
+        status.className = 'pill crimson';
+        status.textContent = 'Could not compute SHA-256. Open this page on HTTPS or localhost.';
       }
     }
 
-    const selectEl = document.getElementById('merkle-key-select');
-    selectEl?.addEventListener('change', () => renderMerkle(selectEl.value));
-    renderMerkle(selectEl ? selectEl.value : 'src/auth/login.ts');
+    presets.addEventListener('change', () => {
+      source.textContent = '';
+      path.value = presets.value;
+      expected.value = presets.selectedOptions[0].dataset.expected ?? 'inclusion';
+      if (!path.value) path.focus();
+      render();
+    });
+    path.addEventListener('input', () => {
+      source.textContent = '';
+      presets.value = '';
+      render();
+    });
+    expected.addEventListener('change', () => {
+      source.textContent = '';
+      render();
+    });
+    community.addEventListener('contribution:load', event => {
+      const { detail } = event as CustomEvent;
+      path.value = detail.payload.query;
+      expected.value = detail.payload.expected;
+      presets.value = Array.from(presets.options).some(o => o.value === path.value) ? path.value : '';
+      source.textContent = `Loaded from ${detail.handle} (unverified)`;
+      path.focus();
+      render();
+    });
+    wireContributions(community, payload);
+    render();
   </script>
 </BaseLayout>
