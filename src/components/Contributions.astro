@@ -1,0 +1,89 @@
+---
+interface Props {
+  kind: 'pack' | 'vector' | 'replication' | 'preset';
+  target: string;
+}
+const { kind, target } = Astro.props;
+---
+
+<section class="section panel contributions" data-contributions data-kind={kind} data-target={target}
+  aria-labelledby="community-heading">
+  <div class="badge-row toolbar">
+    <h2 id="community-heading">Community examples</h2>
+    <button type="button" class="btn primary" data-share disabled>Share an example</button>
+  </div>
+  <p>Visitors supply these examples. Handles and reports are unverified.</p>
+  <div class="badge-row">
+    <code data-current-target>{target}</code>
+    <span role="status" data-status></span>
+    <button type="button" class="btn sm" data-refresh>Refresh</button>
+  </div>
+  <div data-feed></div>
+
+  <template data-example>
+    <article data-contribution>
+      <div class="badge-row">
+        <strong data-handle></strong>
+        <span class="meta">Unverified</span>
+        <time class="meta"></time>
+      </div>
+      <h3></h3>
+      <p data-note></p>
+      <pre></pre>
+      <button type="button" class="btn sm" data-load>Load example</button>
+    </article>
+  </template>
+
+  <dialog id="share-example" aria-labelledby="share-heading">
+    <form>
+      <h2 id="share-heading">Share an example</h2>
+      <p>Anyone can read and reuse your example. Remove secrets and private details before sharing.</p>
+      <fieldset data-fields>
+        <label>Display handle<input name="handle" maxlength="33" placeholder="@river" required autofocus autocomplete="off" /></label>
+        <label>Title<input name="title" maxlength="160" required /></label>
+        <label>Note<textarea name="note" rows="3" maxlength="2000" required placeholder="What should someone try or look for?"></textarea></label>
+      </fieldset>
+      <div data-review hidden>
+        <h3 tabindex="-1">Public preview</h3>
+        <p>We’ll publish these fields with a record ID and timestamp. Your handle will appear as unverified.</p>
+        <pre tabindex="0" aria-label="Fields to publish"></pre>
+      </div>
+      <output role="alert"></output>
+      <div class="badge-row actions">
+        <button type="button" class="btn" data-cancel>Cancel</button>
+        <button type="button" class="btn" data-edit hidden>Edit</button>
+        <button type="submit" class="btn primary">Preview</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+
+<style>
+  .contributions { overflow-wrap: anywhere; }
+  .toolbar { justify-content: space-between; }
+  h2, p { margin: 0; }
+  p { color: var(--text-muted); font-size: 14px; }
+  .toolbar + p { margin: 8px 0 16px; }
+  article { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+  article h3 { margin-top: 8px; }
+  [data-note], pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre { max-height: 32vh; }
+  dialog {
+    width: min(94vw, 530px);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    padding: clamp(18px, 3vw, 28px);
+    color: var(--text);
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+  dialog::backdrop { background: rgb(15 25 40 / .38); }
+  form, [data-fields], label { display: grid; min-width: 0; gap: 16px; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  form > *, [data-fields] > * { min-width: 0; }
+  label { gap: 5px; font-weight: 600; font-size: 14px; }
+  input, textarea { width: 100%; font-size: 16px; font-weight: 400; }
+  output:empty { display: none; }
+  output { font-size: 14px; border-left: 3px solid var(--crimson); padding-left: 10px; }
+  .actions { justify-content: flex-end; }
+</style>
