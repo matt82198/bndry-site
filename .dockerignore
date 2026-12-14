@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!astro.config.mjs
+!public/
+!public/**
+!src/
+!src/**
+!server/
+!server/**

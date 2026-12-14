@@ -17,6 +17,7 @@ function open(database) {
       CREATE INDEX IF NOT EXISTS feed ON contributions(kind, target);
     `);
     return {
+      health: db.prepare("SELECT 1 AS ok FROM sqlite_schema WHERE name = 'contributions'"),
       list: db.prepare('SELECT id, createdAt, body FROM contributions WHERE kind = ? AND target = ? ORDER BY rowid DESC'),
       find: db.prepare('SELECT id, createdAt, body FROM contributions WHERE body = ?'),
       insert: db.prepare('INSERT INTO contributions (id, createdAt, kind, target, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT(body) DO NOTHING'),
@@ -116,6 +117,7 @@ export function createContributionsHandler({ database = join(homedir(), '.bndry-
       res.end(JSON.stringify({ error: 'Contribution storage unavailable.' }));
     });
   }
+  handler.check = () => storage().health.get()?.ok === 1;
   handler.close = () => store?.close();
   return handler;
 }
