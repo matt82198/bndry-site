@@ -23,6 +23,18 @@ function normalizeSource(value) {
   return 'unknown';
 }
 
+function safeHttpsUrl(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function packageCard(pkg) {
   const source = normalizeSource(pkg.source);
   const sourceLabel = SOURCE_LABELS[source];
@@ -33,6 +45,10 @@ function packageCard(pkg) {
     : '';
   const npmBtn = pkg.npmCommand
     ? `<button type="button" class="btn sm" data-copy="${esc(pkg.npmCommand)}" aria-label="Copy npm install for ${esc(pkg.name)}">Copy npm install</button>`
+    : '';
+  const safeRepoUrl = safeHttpsUrl(pkg.repoUrl);
+  const sourceLink = safeRepoUrl
+    ? `<a class="btn sm" href="${esc(safeRepoUrl)}" rel="noopener noreferrer">Source ↗</a>`
     : '';
   return `<article class="registry-card" data-pkg-id="${esc(pkg.id)}" data-role="${esc(pkg.role)}" data-source="${source}">
     <div class="registry-card-top">
@@ -49,7 +65,7 @@ function packageCard(pkg) {
     <div class="registry-card-actions">
       <button type="button" class="btn sm primary" data-copy="${esc(pkg.installCommand)}" aria-label="Copy install command for ${esc(pkg.name)}">Copy install command</button>
       ${npmBtn}
-      <a class="btn sm" href="${esc(pkg.repoUrl)}" rel="noopener noreferrer">Source ↗</a>
+      ${sourceLink}
     </div>
   </article>`;
 }
