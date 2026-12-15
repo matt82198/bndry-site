@@ -22,9 +22,39 @@ export const FEEDBACK_TARGETS = Object.freeze([
 const PKG_NAME_RE = /^(?:@[a-z0-9-~][a-z0-9-._~]{0,38}\/)?[a-z0-9-~][a-z0-9-._~]{0,50}$/;
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const UNSAFE_SHELL_RE = /[;|`$<>()\r\n\0]/;
-const CLAUDE_INSTALL_RE = /^claude plugin (?:marketplace add [A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+ && claude plugin )?install [a-z0-9-]+@[a-z0-9-]+(?: --scope (?:user|project))?$/;
-const NPM_INSTALL_RE = /^npm install (?:--save-dev |-D )?(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*(?:@[0-9]+\.[0-9]+\.[0-9]+)?$/;
+const CLAUDE_INSTALL_RE = /^claude plugin (?:marketplace add (?<owner>[A-Za-z0-9_.-]+)\/(?<repo>[A-Za-z0-9_.-]+) && claude plugin )?install (?<plugin>[a-z0-9-]+)@[a-z0-9-]+(?: --scope (?:user|project))?$/;
+const NPM_INSTALL_RE = /^npm install (?:--save-dev |-D )?(?<pkg>(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*)(?:@[0-9]+\.[0-9]+\.[0-9]+)?$/;
 const NPM_PLUGIN_RE = /^npm install (?:--save-dev |-D )?(?<pkg>(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*)(?:@[0-9]+\.[0-9]+\.[0-9]+)?(?: && claude --plugin-dir \.\/node_modules\/\k<pkg>)?$/;
+
+/**
+ * Owner and repo of a GitHub-style repository URL, lowercased for comparison.
+ * @param {URL} parsedUrl
+ * @returns {{owner: string, repo: string}}
+ */
+function repoRef(parsedUrl) {
+  const [owner = '', repo = ''] = parsedUrl.pathname.replace(/\.git$/, '').split('/').filter(Boolean);
+  return { owner: owner.toLowerCase(), repo: repo.toLowerCase() };
+}
+
+/**
+ * True when an install command installs the submitted package. Plugin installs must name the
+ * submitted package (unscoped segment) and, when a marketplace is added, the repository owner/repo.
+ * npm installs must name the submitted package exactly.
+ * @param {string} command A command already known to match CLAUDE_INSTALL_RE or NPM_INSTALL_RE.
+ * @param {string} name Lowercased submitted package name.
+ * @param {{owner: string, repo: string}} ref Owner and repo of the submitted repoUrl.
+ * @returns {boolean}
+ */
+function installNamesSubmission(command, name, ref) {
+  const claude = CLAUDE_INSTALL_RE.exec(command);
+  if (claude) {
+    const { owner, repo, plugin } = claude.groups;
+    if (owner !== undefined && (owner.toLowerCase() !== ref.owner || repo.toLowerCase() !== ref.repo)) return false;
+    return plugin === name.slice(name.lastIndexOf('/') + 1);
+  }
+  const npm = NPM_INSTALL_RE.exec(command);
+  return npm !== null && npm.groups.pkg === name;
+}
 
 function cleanString(value, label, min, max) {
   if (typeof value !== 'string' || value.includes('\0')) {
@@ -71,11 +101,18 @@ export function validateRegistrySubmission(input) {
   if (UNSAFE_SHELL_RE.test(installCommand) || (!CLAUDE_INSTALL_RE.test(installCommand) && !NPM_INSTALL_RE.test(installCommand))) {
     throw new Error('Use a standard claude plugin install or npm install command without shell operators.');
   }
+  const ref = repoRef(parsedUrl);
+  if (!installNamesSubmission(installCommand, name, ref)) {
+    throw new Error('The install command must name this package and its repository.');
+  }
   let npmCommand = null;
   if (input.npmCommand !== undefined && input.npmCommand !== null && String(input.npmCommand).trim() !== '') {
     npmCommand = cleanString(input.npmCommand, 'an npm install command', 12, 220);
     if (UNSAFE_SHELL_RE.test(npmCommand) || !NPM_PLUGIN_RE.test(npmCommand)) {
       throw new Error('Use a standard npm install command without shell operators.');
+    }
+    if (NPM_PLUGIN_RE.exec(npmCommand).groups.pkg !== name) {
+      throw new Error('The npm install command must name this package.');
     }
   }
   const rawHooks = Array.isArray(input.hooks)
