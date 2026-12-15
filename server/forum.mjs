@@ -144,7 +144,10 @@ function optionalText(value, label, max) {
 }
 
 // Mount once on the same local HTTP server as the static site. Keep the DB out of dist and public.
-export function createForumHandler({ database = join(homedir(), '.bndry-forum.sqlite') } = {}) {
+// Most distinct addresses the write rate-limit tracker holds at once. Oldest-inserted entries go first.
+export const WRITE_KEY_CAP = 10000;
+
+export function createForumHandler({ database = join(homedir(), '.bndry-forum.sqlite'), maxWriteKeys = WRITE_KEY_CAP } = {}) {
   const trustProxy = process.env.BNDRY_TRUST_PROXY === '1';
   let store;
   let pepper;
@@ -375,6 +378,8 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
         return send(429, { error: 'Try again in a minute.' });
       }
       // Count every write attempt before the handler runs, whatever the outcome.
+      // Expired keys are already gone from the loop above; at the cap, evict the oldest-inserted key.
+      if (!writes.has(address) && writes.size >= maxWriteKeys) writes.delete(writes.keys().next().value);
       writes.set(address, [...recent, now]);
 
       const s = storage();
@@ -406,5 +411,6 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
   }
   handler.check = () => storage().health.get()?.ok === 1;
   handler.close = () => store?.close();
+  handler.writeKeyCount = () => writes.size;
   return handler;
 }

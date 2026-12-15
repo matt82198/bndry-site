@@ -14,9 +14,9 @@ const sam = { username: '@sam', email: 'sam@example.org', phone: '+1 415 555 010
 // Servers started in a test, so the scratch directory is removed only after every database is closed.
 const running = new WeakMap();
 
-async function start(t, database = ':memory:') {
+async function start(t, database = ':memory:', options = {}) {
   const { createForumHandler } = await import('../server/forum.mjs');
-  const handler = createForumHandler({ database });
+  const handler = createForumHandler({ database, ...options });
   const server = createServer(handler).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -44,7 +44,7 @@ async function start(t, database = ':memory:') {
     assert.ok(status === 201 || status === 200, JSON.stringify(body));
     return body;
   }
-  return { origin, post, forum, join, stop };
+  return { origin, post, forum, join, stop, writeKeys: () => handler.writeKeyCount() };
 }
 
 function scratch(t) {
@@ -330,6 +330,28 @@ test('trusted proxy rate limits each Fly-Client-IP or first X-Forwarded-For clie
     { 'X-Forwarded-For': '203.0.113.10, 10.0.0.1' })).status, 429, 'the first X-Forwarded-For entry is the client');
   assert.equal((await api.post('/api/replies', { userId: other.body.id, threadId: 'double-delivery', body: 'xff fallback ok' },
     { 'X-Forwarded-For': '192.0.2.55, 203.0.113.10' })).status, 201, 'only the first X-Forwarded-For entry counts');
+});
+
+test('the write rate-limit tracker never holds more addresses than its cap, and live buckets keep their count', async t => {
+  withTrustProxy(t, '1');
+  const api = await start(t, scratch(t), { maxWriteKeys: 5 });
+  const limited = { 'Fly-Client-IP': '203.0.113.10' };
+  let last;
+  for (let i = 0; i < 21; i++) {
+    last = await api.post('/api/users', {}, limited);
+    if (last.status === 429) break;
+  }
+  assert.equal(last.status, 429);
+  for (const ip of ['198.51.100.1', '198.51.100.2', '198.51.100.3', '198.51.100.4']) {
+    assert.equal((await api.post('/api/users', {}, { 'Fly-Client-IP': ip })).status, 400);
+  }
+  assert.ok(api.writeKeys() <= 5);
+  assert.equal((await api.post('/api/users', {}, limited)).status, 429, 'a limited address under the cap keeps its count');
+  for (let i = 0; i < 30; i++) {
+    assert.equal((await api.post('/api/users', {}, { 'Fly-Client-IP': '192.0.2.' + i })).status, 400);
+    assert.ok(api.writeKeys() <= 5, 'tracker size stays at or under the cap after write ' + i);
+  }
+  assert.equal(api.writeKeys(), 5);
 });
 
 test('without trusted proxy, spoofed X-Forwarded-For or Fly-Client-IP does not grant a fresh bucket', async t => {
