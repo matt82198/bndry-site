@@ -64,7 +64,7 @@ test('primary buttons use the approved opaque fills independently of body text',
 
 test('the built header pairs the shield with the current section on every route', () => {
   assert.match(read('dist/favicon.svg'), /M32 11L50 19V33/);
-  for (const page of ['', 'channels/', 'guardrails/']) {
+  for (const page of ['', 'channels/', 'registry/']) {
     const html = read('dist/' + page + 'index.html');
     const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0];
     assert.match(header, /class="brand-mark"[^>]*>\s*<img [^>]*src="\/favicon.svg"/);

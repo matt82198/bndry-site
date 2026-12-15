@@ -1,0 +1,158 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import catalog from '../data/catalog.json';
+import { REGISTRY_HOOKS, REGISTRY_LICENSES, REGISTRY_ROLES } from '../scripts/rules.js';
+import '../styles/registry.css';
+
+const packages = catalog.packages.map(p => ({ ...p, source: 'official', author: '@bndry' }));
+const settings = JSON.stringify({
+  allowManagedHooksOnly: true,
+  hooks: {
+    PreToolUse: [
+      { matcher: 'Bash|PowerShell|Edit|Write', hooks: [{ type: 'command', command: 'your-policy-gate', onFailure: 'block' }] },
+    ],
+  },
+  enabledPlugins: Object.fromEntries(catalog.packages.filter(p => p.id !== 'review-workflow').map(p => [p.id + '@bndry', true])),
+}, null, 2);
+---
+<BaseLayout
+  title="Registry"
+  description="Filterable marketplace of runtime boundary plugins and hooks for coding agents, with community submissions and feature/bug tracking."
+  activePath="/registry"
+  wide={true}
+>
+  <section class="registry-page">
+    <div class="registry-head">
+      <div>
+        <h1>Registry</h1>
+        <p class="lead">
+          Runtime boundary plugins and hooks for coding agents. Browse official <code>@bndry.dev/*</code> packages from
+          <a href="https://github.com/matt82198/bndry">{catalog.marketplace}</a> alongside community submissions, filter down by role or hook, and copy any install command in one click.
+        </p>
+      </div>
+      <div class="registry-head-actions">
+        <button type="button" class="btn" data-open="feedback">Feature / Bug</button>
+        <button type="button" class="btn primary" data-open="submit-package">Submit to registry</button>
+      </div>
+    </div>
+
+    <div class="registry-toolbar" role="search" aria-label="Filter registry packages">
+      <div class="registry-search-row">
+        <input id="registry-search" type="search" placeholder="Filter by package name, hook event, license, or keyword..." aria-label="Filter registry packages" />
+        <span id="registry-count" class="registry-count" aria-live="polite">{packages.length} packages</span>
+      </div>
+      <div class="filter-groups">
+        <div class="filter-group" role="group" aria-label="Filter by role">
+          <span class="filter-label">Role</span>
+          <button type="button" class="btn sm" data-filter-role="" aria-pressed="true">All</button>
+          {REGISTRY_ROLES.map(role => (
+            <button type="button" class="btn sm" data-filter-role={role} aria-pressed="false">{role}</button>
+          ))}
+        </div>
+        <div class="filter-group" role="group" aria-label="Filter by source">
+          <span class="filter-label">Source</span>
+          <button type="button" class="btn sm" data-filter-source="" aria-pressed="true">All sources</button>
+          <button type="button" class="btn sm" data-filter-source="official" aria-pressed="false">Official</button>
+          <button type="button" class="btn sm" data-filter-source="community" aria-pressed="false">Community</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="registry-grid" class="registry-grid">
+      {packages.map(pkg => (
+        <article class="registry-card" data-pkg-id={pkg.id} data-role={pkg.role} data-source="official">
+          <div class="registry-card-top">
+            <div class="registry-badges">
+              <span class="source-pill official">Official</span>
+              <span class="role-pill">{pkg.role}</span>
+            </div>
+            <span class="meta">v{pkg.version} · {pkg.license}</span>
+          </div>
+          <h2 class="pkg-title">{pkg.name}</h2>
+          <p class="pkg-byline">by @bndry</p>
+          <p class="pkg-summary">{pkg.summary}</p>
+          <div class="hook-chips">
+            {pkg.hooks.map(hook => <span class="hook-chip">{hook}</span>)}
+            {pkg.zeroDeps && <span class="hook-chip">zero-deps</span>}
+            <span class="hook-chip">{pkg.testsPassing} tests</span>
+          </div>
+          <div class="registry-card-actions">
+            <button type="button" class="btn sm primary" data-copy={pkg.installCommand} aria-label={`Copy install command for ${pkg.name}`}>Copy install command</button>
+            <button type="button" class="btn sm" data-copy={pkg.npmCommand} aria-label={`Copy npm install for ${pkg.name}`}>Copy npm install</button>
+            <a class="btn sm" href={pkg.repoUrl} rel="noopener noreferrer">Source ↗</a>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <div id="registry-empty" class="registry-empty" hidden>
+      <p>No packages match those filters.</p>
+      <button type="button" class="btn sm" id="registry-reset">Reset filters</button>
+    </div>
+
+    <div class="settings-strip">
+      <p>
+        <strong>Fail closed.</strong> Pair plugins with managed settings (<code>allowManagedHooksOnly</code> + <code>onFailure: "block"</code>) so a crashed or removed hook blocks instead of passing. Nothing is applied to your machine.
+      </p>
+      <button type="button" class="btn sm" id="copy-settings-btn" data-copy={settings}>Copy managed-settings.json</button>
+    </div>
+
+    <section id="feedback-board" class="feedback-board" aria-labelledby="feedback-board-title">
+      <div class="feedback-head">
+        <h2 id="feedback-board-title">Feature requests &amp; bug reports</h2>
+        <div class="filter-group" role="group" aria-label="Filter feedback">
+          <button type="button" class="btn sm" data-filter-feedback="" aria-pressed="true">All</button>
+          <button type="button" class="btn sm" data-filter-feedback="feature" aria-pressed="false">Feature requests</button>
+          <button type="button" class="btn sm" data-filter-feedback="bug" aria-pressed="false">Bug reports</button>
+          <button type="button" class="btn sm primary" data-open="feedback">Submit feature / bug</button>
+        </div>
+      </div>
+      <div id="feedback-list" class="feedback-list">
+        <p class="empty">No feature requests or bug reports yet. Use Feature / Bug to file the first one.</p>
+      </div>
+    </section>
+
+    <p id="registry-status" class="local-info" role="status">Community submissions are listed immediately under your public @username. Review every plugin before installing.</p>
+  </section>
+
+  <dialog id="submit-package" aria-labelledby="submit-package-title">
+    <form>
+      <h2 id="submit-package-title">Submit a package to the registry</h2>
+      <p>List a Claude Code plugin or guardrail package. The <code>@bndry.dev/*</code> scope is reserved for official packages.</p>
+      <label>Package name<input name="name" maxlength="92" required autofocus placeholder="@your-scope/path-guard or path-guard" /></label>
+      <div class="dialog-grid-2">
+        <label>Role<select name="role">
+          {REGISTRY_ROLES.map(role => <option value={role}>{role}</option>)}
+        </select></label>
+        <label>Version<input name="version" maxlength="24" required value="0.1.0" placeholder="0.1.0" /></label>
+      </div>
+      <div class="dialog-grid-2">
+        <label>License<select name="license">
+          {REGISTRY_LICENSES.map(lic => <option value={lic}>{lic}</option>)}
+        </select></label>
+        <label>Repository URL<input name="repoUrl" type="url" maxlength="200" required placeholder="https://github.com/owner/repo" /></label>
+      </div>
+      <label>Install command<input name="installCommand" maxlength="220" required placeholder="claude plugin marketplace add owner/repo && claude plugin install pkg@market --scope user" /></label>
+      <label>npm install command (optional)<input name="npmCommand" maxlength="220" placeholder="npm install --save-dev @scope/pkg" /></label>
+      <label>Summary<textarea name="summary" rows="3" maxlength="280" required placeholder="What boundary does this guard or steer, and how does it fail?"></textarea></label>
+      <div>
+        <span class="filter-label">Hook points (pick 1 to 4)</span>
+        <div class="hook-checkboxes">
+          {REGISTRY_HOOKS.map((hook, i) => (
+            <label><input type="checkbox" name="hooks" value={hook} checked={i === 0} />{hook}</label>
+          ))}
+        </div>
+      </div>
+      <label class="inline-check"><input type="checkbox" name="zeroDeps" checked />Zero runtime dependencies</label>
+      <output role="alert"></output>
+      <div class="actions">
+        <button type="button" class="btn" data-cancel>Cancel</button>
+        <button type="submit" class="btn primary">Submit package</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    import '../scripts/registry.js';
+  </script>
+</BaseLayout>

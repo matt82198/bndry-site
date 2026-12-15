@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { filterFeedback, filterPackages } from '../src/scripts/registry-filter.js';
 import { tipKey, wireTip } from '../src/scripts/tip.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,9 +15,9 @@ const EXPECTED_PACKAGES = ['@bndry.dev/permissions', '@bndry.dev/hook-guidance',
 const ROUTES = [
   { route: '/', file: path.join(DIST_DIR, 'index.html') },
   { route: '/channels', file: path.join(DIST_DIR, 'channels', 'index.html') },
-  { route: '/guardrails', file: path.join(DIST_DIR, 'guardrails', 'index.html') },
+  { route: '/registry', file: path.join(DIST_DIR, 'registry', 'index.html') },
 ];
-const REMOVED_ROUTES = ['primitives', 'studies', 'pricing', 'hub'];
+const REMOVED_ROUTES = ['primitives', 'studies', 'pricing', 'hub', 'guardrails'];
 
 // Copy that belonged to the old question-and-answer site or to the portfolio it grew out of.
 const FORBIDDEN_COPY = [
@@ -34,7 +35,7 @@ function readDistHtml(file) {
   return html;
 }
 
-describe('guardrail catalog contract', () => {
+describe('registry catalog contract', () => {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
 
   it('lists exactly the four @bndry.dev packages, all MIT, dependency-free and offline', () => {
@@ -44,6 +45,8 @@ describe('guardrail catalog contract', () => {
       assert.equal(pkg.license, 'MIT', pkg.name);
       assert.equal(pkg.zeroDeps, true, pkg.name);
       assert.deepEqual(pkg.networkHosts, [], pkg.name);
+      assert.ok(Array.isArray(pkg.hooks) && pkg.hooks.length > 0, `${pkg.name} hook points`);
+      assert.ok(pkg.repoUrl.startsWith('https://github.com/matt82198/bndry/'), `${pkg.name} repoUrl`);
       assert.ok(Number.isInteger(pkg.testsPassing) && pkg.testsPassing > 0, `${pkg.name} measured test count`);
       const id = pkg.name.replace('@bndry.dev/', '');
       assert.equal(pkg.installCommand,
@@ -63,7 +66,7 @@ describe('CSS layout contract', () => {
 });
 
 describe('compiled site', () => {
-  it('builds Channels, its deep-link alias and Guardrails, and nothing from the old portfolio', () => {
+  it('builds Channels, its deep-link alias and Registry, and nothing from the old portfolio', () => {
     for (const { file } of ROUTES) readDistHtml(file);
     for (const name of REMOVED_ROUTES) assert.ok(!fs.existsSync(path.join(DIST_DIR, name)), `${name} must not be built`);
   });
@@ -73,7 +76,7 @@ describe('compiled site', () => {
       const html = readDistHtml(file);
       const nav = html.match(/<nav\b[^>]*aria-label="Primary"[^>]*>([\s\S]*?)<\/nav>/)[1];
       assert.deepEqual([...nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(m => [m[1], m[2]]),
-        [['/', 'Channels'], ['/guardrails', 'Guardrails']], route);
+        [['/', 'Channels'], ['/registry', 'Registry']], route);
       assert.equal([...nav.matchAll(/aria-current=/g)].length, 1, route);
     }
   });
@@ -81,23 +84,28 @@ describe('compiled site', () => {
   it('opens straight into threads in a channel, with a dismissible tip', () => {
     for (const route of ROUTES.slice(0, 2)) {
       const html = readDistHtml(route.file);
-      for (const token of ['id="ws-thread-list"', 'data-thread-id="path-resolution-boundary"', 'id="thread-title"',
+      for (const marker of ['id="ws-thread-list"', 'data-thread-id="path-resolution-boundary"', 'id="thread-title"',
         'id="diagram-svg"', 'data-node-id=', 'id="thread-reply-form"', 'Post reply', 'New thread', 'id="usage-tip"',
         'id="dismiss-tip"', 'id="composer-edges"', 'id="copy-mermaid-btn"']) {
-        assert.ok(html.includes(token), `${route.route} is missing ${token}`);
+        assert.ok(html.includes(marker), `${route.route} is missing ${marker}`);
       }
       assert.match(html, /<h2>Threads<\/h2>/);
       assert.ok(html.includes(tipKey), 'the page hides a dismissed tip with the same storage key the script writes');
     }
   });
 
-  it('asks for a username, email and phone number and never a password', () => {
-    const html = readDistHtml(ROUTES[0].file);
-    const dialog = html.match(/<dialog[^>]*id="identity"[^>]*>([\s\S]*?)<\/dialog>/)[1];
-    for (const field of ['name="username"', 'name="email"', 'name="phone"']) assert.ok(dialog.includes(field), field);
-    assert.ok(!/type="password"/i.test(html));
-    assert.ok(html.includes('id="identity-trigger"'));
-    assert.match(dialog, /hidden/);
+  it('includes a single passwordless identity dialog and a feature/bug dialog on every route', () => {
+    for (const { route, file } of ROUTES) {
+      const html = readDistHtml(file);
+      assert.equal([...html.matchAll(/<dialog[^>]*id="identity"/g)].length, 1, `${route} single #identity dialog`);
+      const dialog = html.match(/<dialog[^>]*id="identity"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+      for (const field of ['name="username"', 'name="email"', 'name="phone"']) assert.ok(dialog.includes(field), field);
+      assert.ok(!/type="password"/i.test(html));
+      assert.ok(html.includes('id="identity-trigger"'));
+      assert.match(dialog, /hidden/);
+      assert.equal([...html.matchAll(/<dialog[^>]*id="feedback"/g)].length, 1, `${route} single #feedback dialog`);
+      assert.ok(html.includes('id="feedback-trigger"'), `${route} feedback trigger`);
+    }
   });
 
   it('carries no question-and-answer wording and no portfolio drift on any page', () => {
@@ -107,12 +115,19 @@ describe('compiled site', () => {
     }
   });
 
-  it('lists the four guardrails and a fail-closed settings example on /guardrails', () => {
+  it('renders /registry as a filterable marketplace with copy-only install buttons and zero install code blocks', () => {
     const html = readDistHtml(ROUTES[2].file);
     for (const name of EXPECTED_PACKAGES) assert.ok(html.includes(name), name);
     assert.equal([...html.matchAll(/data-pkg-id="/g)].length, 4);
-    assert.ok(html.includes('allowManagedHooksOnly'));
-    assert.ok(html.includes('onFailure'));
+    assert.ok(!html.includes('class="cmd-row"'), 'registry cards must not render inline cmd-row code blocks');
+    assert.ok(!/<code[^>]*>[^<]*claude plugin/i.test(html), 'install commands must be copy buttons, not code blocks');
+    assert.ok(!/<pre\b/i.test(html), 'registry page must not render container-breaking pre blocks');
+    assert.equal([...html.matchAll(/>Copy install command<\/button>/g)].length, 4);
+    assert.equal([...html.matchAll(/>Copy npm install<\/button>/g)].length, 4);
+    for (const marker of ['id="registry-search"', 'data-filter-role="Guard"', 'data-filter-source="community"',
+      'id="submit-package"', 'Submit to registry', 'id="feedback-board"', 'allowManagedHooksOnly', 'onFailure']) {
+      assert.ok(html.includes(marker), `/registry is missing ${marker}`);
+    }
   });
 
   it('resolves every internal link and leaks no personal paths', () => {
@@ -127,6 +142,29 @@ describe('compiled site', () => {
           `Broken internal link ${href} on ${route}`);
       }
     }
+  });
+});
+
+describe('registry marketplace filter', () => {
+  const sample = [
+    { name: '@bndry.dev/permissions', role: 'Guard', source: 'official', license: 'MIT', author: '@bndry', hooks: ['tool.check'], summary: 'Resolves real paths before judging them.', zeroDeps: true },
+    { name: '@bndry.dev/maps', role: 'Context', source: 'official', license: 'MIT', author: '@bndry', hooks: ['tool.describe'], summary: 'Workspace map headings.', zeroDeps: true },
+    { name: '@acme/egress-guard', role: 'Guard', source: 'community', license: 'Apache-2.0', author: '@robin', hooks: ['PreToolUse'], summary: 'Blocks raw metadata IP calls.', zeroDeps: false },
+  ];
+
+  it('filters packages by role, source, and multi-term search queries', () => {
+    assert.deepEqual(filterPackages(sample, { role: 'Guard' }).map(p => p.name), ['@bndry.dev/permissions', '@acme/egress-guard']);
+    assert.deepEqual(filterPackages(sample, { role: 'Guard', source: 'community' }).map(p => p.name), ['@acme/egress-guard']);
+    assert.deepEqual(filterPackages(sample, { query: 'metadata pretooluse' }).map(p => p.name), ['@acme/egress-guard']);
+    assert.deepEqual(filterPackages(sample, { query: 'zero-deps headings' }).map(p => p.name), ['@bndry.dev/maps']);
+    assert.deepEqual(filterPackages(sample, { query: 'nonexistent-xyz' }), []);
+  });
+
+  it('filters feedback items by kind', () => {
+    const items = [{ id: '1', kind: 'feature' }, { id: '2', kind: 'bug' }, { id: '3', kind: 'feature' }];
+    assert.equal(filterFeedback(items, '').length, 3);
+    assert.deepEqual(filterFeedback(items, 'bug').map(i => i.id), ['2']);
+    assert.deepEqual(filterFeedback(items, 'feature').map(i => i.id), ['1', '3']);
   });
 });
 

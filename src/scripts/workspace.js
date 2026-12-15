@@ -1,5 +1,5 @@
 import seed from '../data/threads.json' with { type: 'json' };
-import { wireDialogs } from './dialogs.js';
+import { api, currentAccount, initAccount, requireAccount, setSiteStatus, submitForm } from './account.js';
 import { diagram, mermaid, previewSelection } from './diagram.js';
 import { parseGraph, TEMPLATES } from './composer.js';
 import {
@@ -8,51 +8,15 @@ import {
 import { VERDICTS } from './rules.js';
 import { wireTip } from './tip.js';
 
-const identityKey = 'bndry.identity.v1';
 const $ = selector => document.querySelector(selector);
+const status = setSiteStatus;
+const submit = submitForm;
 
-function read(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-function write(key, value) {
-  try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* Storage may be off. */ }
-}
+initAccount();
 
 // The tip stays hidden once dismissed. The inline script in the page hides it before paint.
-wireTip($('#usage-tip'), $('#dismiss-tip'), localStorage);
-
-let me = (() => {
-  try {
-    const saved = JSON.parse(read(identityKey));
-    return saved?.id && saved?.username ? { id: saved.id, username: saved.username } : null;
-  } catch { return null; }
-})();
-
-const status = message => { $('#status').textContent = message; };
-
-function renderIdentity() {
-  $('#identity-label').textContent = me ? me.username : 'Claim a username';
-}
-
-async function api(path, body, { anonymous = false } = {}) {
-  const init = body === undefined
-    ? { headers: { 'X-Bndry-User-Id': me?.id ?? '' } }
-    : { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(anonymous ? body : { userId: me?.id, ...body }) };
-  const response = await fetch(path, { mode: 'same-origin', credentials: 'omit', cache: 'no-store', ...init });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401 && me) {
-      me = null;
-      write(identityKey, null);
-      renderIdentity();
-      throw new Error('That username is not on the server any more. Claim it again.');
-    }
-    if (response.status === 429) throw new Error('Too many posts. Try again in a minute.');
-    throw new Error(data.error || 'Something went wrong. Try again.');
-  }
-  return data;
-}
+try { wireTip($('#usage-tip'), $('#dismiss-tip'), localStorage); }
+catch { wireTip($('#usage-tip'), $('#dismiss-tip'), { getItem() { return null; }, setItem() {} }); }
 
 // Read-only copy of the public seed, used when the live forum cannot be reached.
 function offline() {
@@ -68,65 +32,6 @@ function offline() {
   }));
   return { currentUser: null, channels, threads };
 }
-
-let pending = null;
-const { openDialog } = (() => {
-  // Gate the actions that need a username before the generic dialog wiring runs.
-  for (const button of document.querySelectorAll('[data-open="composer"], [data-open="create"], [data-open="invite"]')) {
-    button.addEventListener('click', event => {
-      if (me) return;
-      event.stopImmediatePropagation();
-      pending = () => button.click();
-      $('[data-signout]').hidden = true;
-      openIdentity(button);
-    }, true);
-  }
-  return wireDialogs(document, window);
-})();
-
-function openIdentity(opener) {
-  $('[data-signout]').hidden = !me;
-  openDialog($('#identity'), opener);
-}
-
-$('#identity-trigger').addEventListener('click', () => { $('[data-signout]').hidden = !me; });
-
-function submit(selector, handler) {
-  const form = $(selector);
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const output = form.querySelector('output');
-    output.textContent = '';
-    try {
-      await handler(Object.fromEntries(new FormData(form)), output);
-      if (form.id !== 'thread-reply-form') form.reset();
-      form.closest('dialog')?.close();
-    } catch (error) {
-      output.textContent = error.message;
-    }
-  });
-}
-
-submit('#identity form', async fields => {
-  const saved = await api('/api/users', fields, { anonymous: true });
-  me = { id: saved.id, username: saved.username };
-  write(identityKey, JSON.stringify(me));
-  renderIdentity();
-  status('Signed in as ' + me.username + '.');
-  const next = pending;
-  pending = null;
-  if (next) setTimeout(next, 0);
-});
-
-$('[data-signout]').addEventListener('click', () => {
-  me = null;
-  pending = null;
-  write(identityKey, null);
-  renderIdentity();
-  $('#identity').close();
-  location.reload();
-});
-renderIdentity();
 
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
@@ -359,9 +264,8 @@ async function init() {
   }
 
   submit('#thread-reply-form', async ({ body, pin, verdict, code }, output) => {
-    if (!me) {
-      pending = () => $('#thread-reply-form').requestSubmit();
-      openIdentity($('#thread-reply-form button[type="submit"]'));
+    if (!currentAccount()) {
+      requireAccount($('#thread-reply-form button[type="submit"]'), () => $('#thread-reply-form').requestSubmit());
       throw new Error('Claim a username to reply. Your text is kept.');
     }
     const reply = await api('/api/replies', { threadId: thread.id, body, pinNodeId: pin, verdict, code });
@@ -378,9 +282,8 @@ async function init() {
     const button = event.target.closest('[data-react]');
     if (!button) return;
     const output = $('#thread-reply-form output');
-    if (!me) {
-      pending = () => button.click();
-      openIdentity(button);
+    if (!currentAccount()) {
+      requireAccount(button, () => button.click());
       return;
     }
     try {

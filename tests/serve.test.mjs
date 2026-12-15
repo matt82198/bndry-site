@@ -80,10 +80,13 @@ test('the Node host serves Astro and keeps a claimed username after restart', as
   const { database, start } = fixture(t);
   const host = await start(database);
   assert.ok(host.origin, host.errors);
-  const page = await fetch(host.origin + '/guardrails?source=test');
+  const page = await fetch(host.origin + '/registry?source=test');
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /^text\/html/);
-  assert.equal(await page.text(), readFileSync(join(root, 'dist/guardrails/index.html'), 'utf8'));
+  assert.equal(await page.text(), readFileSync(join(root, 'dist/registry/index.html'), 'utf8'));
+  const redirected = await fetch(host.origin + '/guardrails', { redirect: 'manual' });
+  assert.equal(redirected.status, 308);
+  assert.equal(redirected.headers.get('location'), '/registry');
   assert.equal((await fetch(host.origin + '/health')).status, 200);
   const response = await fetch(host.origin + '/api/users', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: host.origin },
@@ -134,7 +137,7 @@ test('only built pages and assets are public', async t => {
   const { database, start } = fixture(t);
   const host = await start(database);
   assert.ok(host.origin, host.errors);
-  for (const path of ['/', '/channels/', '/guardrails']) {
+  for (const path of ['/', '/channels/', '/registry']) {
     assert.equal((await fetch(host.origin + path)).status, 200, path);
   }
   for (const path of ['/studies', '/hub', '/pricing', '/primitives']) {

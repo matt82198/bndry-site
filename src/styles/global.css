@@ -289,6 +289,18 @@ button[aria-pressed=true] { box-shadow: inset 0 -2px var(--active); }
 @media (max-width: 680px) {
   .brand-badge { display: none; }
 }
+.header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.footer-link { color: var(--active); font-size: 13px; }
+.footer-link:hover { text-decoration: underline; }
+dialog { width: min(94vw, 540px); border-radius: 6px; padding: clamp(18px, 3vw, 28px); overflow-wrap: anywhere; }
+dialog h2 { margin: 0; font-size: 22px; }
+dialog form, dialog label { display: grid; min-width: 0; gap: 14px; }
+dialog label { gap: 5px; font-weight: 600; font-size: 14px; }
+dialog :is(input:not([type=checkbox]), textarea, select) { width: 100%; font-size: 15px; font-weight: 400; }
+dialog p, dialog output { margin: 0; font-size: 14px; color: var(--text-muted); }
+dialog output:empty { display: none; }
+dialog output[role=alert] { font-weight: 600; color: var(--text); border-left: 3px solid var(--active); padding-left: 10px; }
+dialog .actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 540px) {
   .container, .container.wide { width: calc(100% - 28px); }
   .header-inner { column-gap: 18px; }

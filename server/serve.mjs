@@ -69,6 +69,9 @@ const server = createServer((req, res) => {
       return res.writeHead(503).end('unavailable');
     }
   }
+  if (path === '/guardrails' || path === '/guardrails/') {
+    return res.writeHead(308, { Location: '/registry' }).end();
+  }
   const asset = files.get(path);
   if (!asset) return res.writeHead(404).end('Not found');
   res.writeHead(200, {
