@@ -1,0 +1,32 @@
+# Launched 2026-12-14 on Matt's word. Fly did not offer ord for new volumes, so the app and its volume are in iad.
+app = "bndry"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  BNDRY_DB_PATH = "/app/data/contributions.sqlite"
+  BNDRY_TRUST_PROXY = "1"
+
+[[mounts]]
+  source = "bndry_data"
+  destination = "/app/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+
+  # SQLite needs exactly one Machine. Deploy with --ha=false and never scale out.
+  # Stop it when idle and restart that same Machine with its persistent volume.
+  # The minimum controls idle capacity only. It cannot cap the Machine count.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"

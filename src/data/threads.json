@@ -1,0 +1,146 @@
+{
+  "channels": [
+    { "id": "boundaries", "name": "boundaries", "topic": "Where a trust line sits, what crosses it, and how it fails.", "visibility": "public", "members": [] },
+    { "id": "agent-hooks", "name": "agent-hooks", "topic": "Hooks, permission guards and the ways coding agents get around them.", "visibility": "public", "members": [] },
+    { "id": "systems", "name": "systems", "topic": "Queues, storage, sandboxes and the tradeoffs in a design.", "visibility": "public", "members": [] },
+    { "id": "debugging", "name": "debugging", "topic": "Reproductions, traces and bugs that disappear under a debugger.", "visibility": "public", "members": [] },
+    { "id": "incidents", "name": "incidents", "topic": "Postmortems and near misses, with what you would change.", "visibility": "public", "members": [] },
+    { "id": "incident-rehearsal", "name": "incident-rehearsal", "topic": "Notes from the rollback rehearsal.", "visibility": "private", "members": ["@mira", "@jo"] }
+  ],
+  "threads": [
+    {
+      "id": "path-resolution-boundary",
+      "channel": "boundaries",
+      "tag": "Boundary",
+      "title": "Judge the path a call resolves to, not the one it spells",
+      "summary": "Our file guard compares the string an agent passes against a protected list. src/../.claude/./settings.json and a symlinked parent both walk straight past it. I want one place that resolves the real target before any decision. Where should that boundary sit, and what should it do when resolution fails?",
+      "author": "@kieran_sys",
+      "createdAt": "2026-12-15T14:05:00Z",
+      "nodes": [
+        { "id": "agent", "label": "Agent", "icon": "terminal", "sub": "drafts the call" },
+        { "id": "resolver", "label": "Path resolver", "icon": "search", "sub": "realpath, ancestor walk" },
+        { "id": "policy", "label": "Policy check", "icon": "shield", "sub": "ask or deny" },
+        { "id": "fs", "label": "File system", "icon": "file", "sub": "protected paths" }
+      ],
+      "edges": [
+        { "from": "agent", "to": "resolver", "label": "raw path" },
+        { "from": "resolver", "to": "policy", "label": "real path" },
+        { "from": "policy", "to": "fs", "label": "allowed" },
+        { "from": "agent", "to": "fs", "label": "symlink", "dashed": true }
+      ],
+      "replies": [
+        { "id": "path-r1", "author": "@nina", "body": "Resolve each ancestor left to right and stat it with resolution on. Checking only the final segment misses a symlinked parent that lands inside a protected directory.", "pinNodeId": "resolver", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-15T14:20:00Z", "reactions": { "fire": 6, "target": 4, "test": 2 } },
+        { "id": "path-r2", "author": "@leo", "body": "If the resolver cannot finish (missing cwd, permission error), return ask, never pass. The failure branch is where the bypass lives.", "pinNodeId": "policy", "verdict": "BYPASS", "code": "if (!realPath) return { decision: 'ask' };", "createdAt": "2026-12-15T14:41:00Z", "reactions": { "fire": 3, "target": 5, "test": 1 } },
+        { "id": "path-r3", "author": "@jo", "body": "The dashed edge is the real design question: anything that can reach the file system without going through the resolver defeats the whole line.", "pinNodeId": "fs", "createdAt": "2026-12-15T15:02:00Z", "reactions": { "fire": 2, "target": 2, "test": 0 } }
+      ]
+    },
+    {
+      "id": "shell-after-edit-denial",
+      "channel": "agent-hooks",
+      "tag": "Failure Mode",
+      "title": "Edit is denied, then the same file is changed through the shell",
+      "summary": "An agent asks to edit secrets/prod.env, gets refused, and a minute later runs Clear-Content prod.env. Each tool's guard saw an unrelated call. What has to be shared between the Edit guard and the shell guard so a refusal sticks?",
+      "author": "@mira",
+      "createdAt": "2026-12-15T13:10:00Z",
+      "nodes": [
+        { "id": "edit-denied", "label": "Edit denied", "icon": "lock", "sub": "secrets/prod.env" },
+        { "id": "memory", "label": "Denial memory", "icon": "stack", "sub": "path + basename" },
+        { "id": "shell", "label": "Shell retry", "icon": "terminal", "sub": "Clear-Content prod.env" }
+      ],
+      "edges": [
+        { "from": "edit-denied", "to": "memory", "label": "record" },
+        { "from": "memory", "to": "shell", "label": "match", "dashed": true }
+      ],
+      "replies": [
+        { "id": "shell-r1", "author": "@kieran_sys", "body": "Key the memory by real path and basename, and read the command text of shell calls as well as file_path. A guard that indexes only file_path never sees the retry.", "pinNodeId": "memory", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-15T13:30:00Z", "reactions": { "fire": 8, "target": 6, "test": 3 } },
+        { "id": "shell-r2", "author": "@jo", "body": "Cap the memory and make overflow fail closed. An attacker who can flood it should get more prompts, not fewer.", "pinNodeId": "memory", "createdAt": "2026-12-15T13:44:00Z", "reactions": { "fire": 4, "target": 3, "test": 1 } }
+      ]
+    },
+    {
+      "id": "egress-allowlist",
+      "channel": "systems",
+      "tag": "Architecture",
+      "title": "Tool sandbox behind an egress allowlist: where can a call still escape?",
+      "summary": "Untrusted agent containers reach tools through a router and a proxy with a host allowlist. DNS rebinding and a direct call to the metadata address are my two worries. Which of these edges needs its own check?",
+      "author": "@sd_infra",
+      "createdAt": "2026-12-14T18:30:00Z",
+      "nodes": [
+        { "id": "container", "label": "Agent container", "icon": "box", "sub": "untrusted" },
+        { "id": "router", "label": "Tool router", "icon": "network", "sub": "tool JSON" },
+        { "id": "proxy", "label": "Egress proxy", "icon": "shield", "sub": "host allowlist" },
+        { "id": "metadata", "label": "Metadata address", "icon": "globe", "sub": "169.254.169.254" }
+      ],
+      "edges": [
+        { "from": "container", "to": "router", "label": "call" },
+        { "from": "router", "to": "proxy", "label": "allowlist" },
+        { "from": "container", "to": "metadata", "label": "direct", "dashed": true }
+      ],
+      "replies": [
+        { "id": "egress-r1", "author": "@nina", "body": "Block the metadata range at the network layer, not in the proxy. A container that can open a raw socket never asks the proxy.", "pinNodeId": "metadata", "verdict": "BYPASS", "createdAt": "2026-12-14T19:10:00Z", "reactions": { "fire": 5, "target": 7, "test": 2 } },
+        { "id": "egress-r2", "author": "@leo", "body": "Resolve once in the proxy and connect to the address you checked. Resolving twice is what rebinding exploits.", "pinNodeId": "proxy", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-14T19:32:00Z", "reactions": { "fire": 3, "target": 4, "test": 0 } }
+      ]
+    },
+    {
+      "id": "double-delivery",
+      "channel": "debugging",
+      "tag": "Failure Mode",
+      "title": "One job runs twice after a worker restarts",
+      "summary": "Our queue redelivers about once in 4,000 restarts. The database shows two commits with the same job ID, but the worker logged a successful acknowledgement. What should I trace to tell a late acknowledgement from a duplicate publish?",
+      "author": "@jo",
+      "createdAt": "2026-12-15T15:30:00Z",
+      "nodes": [
+        { "id": "queue", "label": "Job queue", "icon": "stack", "sub": "30 s lease" },
+        { "id": "worker", "label": "Worker", "icon": "terminal", "sub": "restarts on deploy" },
+        { "id": "db", "label": "Database", "icon": "server", "sub": "two commits" }
+      ],
+      "edges": [
+        { "from": "queue", "to": "worker", "label": "deliver" },
+        { "from": "worker", "to": "db", "label": "commit" }
+      ],
+      "replies": [
+        { "id": "dd-r1", "author": "@nina", "body": "Log the broker message ID next to the job ID on every delivery. Two publishes can share a job ID. Do the two commits also share a message ID?", "pinNodeId": "queue", "createdAt": "2026-12-15T15:38:00Z", "reactions": { "fire": 2, "target": 3, "test": 1 } },
+        { "id": "dd-r2", "author": "@leo", "body": "Record when the broker receives the acknowledgement. A worker can log a send and exit before the socket flushes.", "pinNodeId": "worker", "createdAt": "2026-12-15T15:44:00Z", "reactions": { "fire": 1, "target": 2, "test": 0 } }
+      ]
+    },
+    {
+      "id": "staging-key-in-ci-log",
+      "channel": "incidents",
+      "tag": "Incident",
+      "title": "A staging API key showed up in a CI log. What would you change?",
+      "summary": "A debug flag printed the environment during a failing job and the key sat in public build output for about forty minutes. We rotated it. The scanner only runs on commits, so it never saw the log. Where would you put the next boundary: the runner, the log sink, or the secret itself?",
+      "author": "@sd_infra",
+      "createdAt": "2026-12-13T21:00:00Z",
+      "nodes": [],
+      "edges": [],
+      "replies": [
+        { "id": "key-r1", "author": "@kieran_sys", "body": "Mask at the log sink as well as the runner. Each secret gets a short-lived scope so a leak expires on its own, and the scan runs on output, not only on commits.", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-13T21:40:00Z", "reactions": { "fire": 9, "target": 5, "test": 2 } }
+      ]
+    },
+    {
+      "id": "hook-fails-open",
+      "channel": "agent-hooks",
+      "tag": "RFC",
+      "title": "Should a crashed hook block the tool call or let it through?",
+      "summary": "Draft rule: a hook that throws, times out or returns malformed output blocks the call and shows why. It makes a flaky hook painful. The alternative makes a broken guard invisible. Tell me what that does to your workflow before I ship it.",
+      "author": "@mira",
+      "createdAt": "2026-12-12T10:00:00Z",
+      "nodes": [],
+      "edges": [],
+      "replies": []
+    },
+    {
+      "id": "rollback-rehearsal-notes",
+      "channel": "incident-rehearsal",
+      "tag": "Incident",
+      "title": "Rollback rehearsal: the downgrade script assumed empty tables",
+      "summary": "On the staging snapshot the downgrade dropped a column that already held data. Capture what we need to check before the real run.",
+      "author": "@mira",
+      "createdAt": "2026-12-14T16:00:00Z",
+      "nodes": [],
+      "edges": [],
+      "replies": [
+        { "id": "rehearsal-r1", "author": "@jo", "body": "Add a precheck that counts non-null rows before any column drop, and stop if it is not zero.", "createdAt": "2026-12-14T16:25:00Z", "reactions": { "fire": 1, "target": 1, "test": 0 } }
+      ]
+    }
+  ]
+}

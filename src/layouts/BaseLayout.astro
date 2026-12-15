@@ -1,0 +1,90 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  activePath: string;
+  wide?: boolean;
+}
+
+const {
+  title,
+  description = 'Developer threads about trust boundaries: where a line sits, what crosses it, and how it fails.',
+  activePath,
+  wide = false,
+} = Astro.props;
+
+const forum = activePath === '/' || activePath === '/channels';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | bndry.dev</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container wide header-inner">
+        <a href="/" class="brand" aria-label="bndry.dev home">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="/favicon.svg" alt="" width="26" height="26" />
+          </span>
+          <span>bndry.dev</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
+          <a href="/guardrails" aria-current={activePath === '/guardrails' ? 'page' : undefined}>Guardrails</a>
+        </nav>
+        {forum && (
+          <button type="button" class="btn sm identity-btn" id="identity-trigger" data-open="identity">
+            <span id="identity-label">Claim a username</span>
+          </button>
+        )}
+      </div>
+    </header>
+    <main>
+      <div class:list={['container', {wide}]}><slot /></div>
+    </main>
+    <footer class="site-footer">
+      <div class="container wide footer-inner">
+        <a href="/"><strong>bndry.dev</strong></a>
+        <span>Threads on runtime and systems boundaries. Free and open.</span>
+        <a href="https://github.com/matt82198/bndry" rel="noopener">github.com/matt82198/bndry</a>
+      </div>
+    </footer>
+    <script>
+      document.addEventListener('click', async event => {
+        const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-copy]');
+        if (!button || !button.dataset.copy || button.dataset.copied) return;
+        const text = button.dataset.copy;
+        button.dataset.copied = '1';
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch {
+          const field = document.createElement('textarea');
+          field.value = text;
+          field.style.cssText = 'position:fixed;opacity:0';
+          document.body.append(field);
+          field.select();
+          try { copied = document.execCommand('copy'); } catch {}
+          field.remove();
+          button.focus();
+        }
+        const label = button.querySelector('[data-copy-label]') ?? button;
+        const old = label.textContent;
+        label.textContent = copied ? 'Copied ✓' : 'Copy failed';
+        if (!copied && button.id === 'copy-mermaid-btn') window.prompt('Copy Mermaid source', text);
+        setTimeout(() => {
+          label.textContent = old;
+          delete button.dataset.copied;
+        }, 1700);
+      });
+    </script>
+  </body>
+</html>

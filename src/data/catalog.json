@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "2.0.0",
+  "marketplace": "matt82198/bndry",
+  "packages": [
+    {
+      "id": "permissions",
+      "name": "@bndry.dev/permissions",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 12,
+      "role": "Guard",
+      "summary": "Ask-by-default, fail-closed permission guard. Resolves real paths before judging them, remembers a refusal across tools so a denied Edit cannot be retried through the shell, and never suggests a persistent allow rule for an interpreter.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install permissions@bndry --scope user",
+      "npmCommand": "npm install --save-dev @bndry.dev/permissions && claude --plugin-dir ./node_modules/@bndry.dev/permissions",
+      "testCommand": "claude plugin validate plugins/permissions && claude plugin test plugins/permissions"
+    },
+    {
+      "id": "hook-guidance",
+      "name": "@bndry.dev/hook-guidance",
+      "version": "0.7.1",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 69,
+      "role": "Steer",
+      "summary": "Point-of-use guidance on tool descriptions: read-before-edit and unread-file cues, claim-binding, structured command failure guidance, and bounded learning from repeated denials. Rules attach when a tool is discovered, not in the resident prompt.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install hook-guidance@bndry --scope user",
+      "npmCommand": "npm install --save-dev @bndry.dev/hook-guidance && claude --plugin-dir ./node_modules/@bndry.dev/hook-guidance",
+      "testCommand": "claude plugin validate plugins/hook-guidance && claude plugin test plugins/hook-guidance"
+    },
+    {
+      "id": "maps",
+      "name": "@bndry.dev/maps",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 8,
+      "role": "Steer",
+      "summary": "Workspace map paths and top headings, shown only when Agent or Task is discovered. Idle sessions carry none of it.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install maps@bndry --scope user",
+      "npmCommand": "npm install --save-dev @bndry.dev/maps && claude --plugin-dir ./node_modules/@bndry.dev/maps",
+      "testCommand": "claude plugin validate plugins/maps && claude plugin test plugins/maps"
+    },
+    {
+      "id": "review-workflow",
+      "name": "@bndry.dev/review-workflow",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 6,
+      "role": "Steer, opt-in",
+      "summary": "Opt-in hints for independent in-context and blind review of the same commit, and for subagent dispatch. Kept apart from the mechanical rules so team process stays optional.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install review-workflow@bndry --scope user",
+      "npmCommand": "npm install --save-dev @bndry.dev/review-workflow && claude --plugin-dir ./node_modules/@bndry.dev/review-workflow",
+      "testCommand": "claude plugin validate plugins/review-workflow && claude plugin test plugins/review-workflow"
+    }
+  ]
+}
