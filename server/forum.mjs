@@ -125,8 +125,9 @@ function clientAddress(req, trustProxy) {
   if (trustProxy) {
     const fly = typeof req.headers['fly-client-ip'] === 'string' ? req.headers['fly-client-ip'].trim() : '';
     if (fly) return fly;
+    // The trusted proxy appends the address it saw to the right; entries to the left are client-supplied.
     const forwarded = typeof req.headers['x-forwarded-for'] === 'string'
-      ? req.headers['x-forwarded-for'].split(',')[0].trim() : '';
+      ? (req.headers['x-forwarded-for'].split(',').map(entry => entry.trim()).filter(Boolean).pop() ?? '') : '';
     if (forwarded) return forwarded;
   }
   return req.socket.remoteAddress;

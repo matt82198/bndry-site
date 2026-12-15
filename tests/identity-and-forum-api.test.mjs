@@ -327,9 +327,24 @@ test('trusted proxy rate limits each Fly-Client-IP or first X-Forwarded-For clie
   const other = await api.post('/api/users', sam, clientB);
   assert.equal(other.status, 201, 'a different Fly-Client-IP has its own bucket');
   assert.equal((await api.post('/api/replies', { userId: me.body.id, threadId: 'double-delivery', body: 'xff fallback blocked' },
-    { 'X-Forwarded-For': '203.0.113.10, 10.0.0.1' })).status, 429, 'the first X-Forwarded-For entry is the client');
+    { 'X-Forwarded-For': '192.0.2.55, 203.0.113.10' })).status, 429, 'the rightmost X-Forwarded-For entry is the client');
   assert.equal((await api.post('/api/replies', { userId: other.body.id, threadId: 'double-delivery', body: 'xff fallback ok' },
-    { 'X-Forwarded-For': '192.0.2.55, 203.0.113.10' })).status, 201, 'only the first X-Forwarded-For entry counts');
+    { 'X-Forwarded-For': '203.0.113.10, 10.0.0.1' })).status, 201, 'a left X-Forwarded-For entry does not count');
+});
+
+test('trusted proxy without Fly-Client-IP keys on the rightmost X-Forwarded-For entry, so a forged left entry shares the bucket', async t => {
+  withTrustProxy(t, '1');
+  const api = await start(t, scratch(t));
+  const proxied = { 'X-Forwarded-For': '198.51.100.1, 203.0.113.10' };
+  const me = await api.post('/api/users', robin, proxied);
+  assert.equal(me.status, 201);
+  for (let i = 0; i < 19; i++) {
+    const warm = await api.post('/api/replies', { userId: me.body.id, threadId: 'double-delivery', body: 'warm ' + i }, proxied);
+    assert.notEqual(warm.status, 429, 'write ' + (i + 2) + ' of 20 is under the limit');
+  }
+  const forged = await api.post('/api/replies', { userId: me.body.id, threadId: 'double-delivery', body: 'forged left entry' },
+    { 'X-Forwarded-For': '198.51.100.2, 203.0.113.10' });
+  assert.equal(forged.status, 429, 'a forged left X-Forwarded-For entry must not open a fresh bucket');
 });
 
 test('the write rate-limit tracker never holds more addresses than its cap, and live buckets keep their count', async t => {
