@@ -1,0 +1,267 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const astroDir = fileURLToPath(new URL('../.astro', import.meta.url));
+
+const robin = { username: '@robin', email: 'robin@example.org', phone: '(312) 555-0199' };
+const sam = { username: '@sam', email: 'sam@example.org', phone: '+1 415 555 0100' };
+
+// Servers started in a test, so the scratch directory is removed only after every database is closed.
+const running = new WeakMap();
+
+async function start(t, database = ':memory:') {
+  const { createForumHandler } = await import('../server/forum.mjs');
+  const handler = createForumHandler({ database });
+  const server = createServer(handler).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  let open = true;
+  async function stop() {
+    if (!open) return;
+    open = false;
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+    handler.close();
+  }
+  if (!running.has(t)) t.after(async () => { for (const close of running.get(t)) await close(); });
+  running.set(t, [...(running.get(t) ?? []), stop]);
+  async function post(path, body, headers = {}) {
+    const response = await fetch(origin + path, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', origin, ...headers }, body: JSON.stringify(body) });
+    return { status: response.status, body: await response.json() };
+  }
+  async function forum(user) {
+    const response = await fetch(origin + '/api/forum', { headers: { origin, 'x-bndry-user-id': user?.id ?? '' } });
+    return response.json();
+  }
+  async function join(fields) {
+    const { status, body } = await post('/api/users', fields);
+    assert.ok(status === 201 || status === 200, JSON.stringify(body));
+    return body;
+  }
+  return { origin, post, forum, join, stop };
+}
+
+function scratch(t) {
+  mkdirSync(astroDir, { recursive: true });
+  const dir = mkdtempSync(join(astroDir, 'forum-'));
+  t.after(async () => {
+    for (const stop of running.get(t) ?? []) await stop();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  return join(dir, 'forum.sqlite');
+}
+
+test('a claimed username returns only an id, and email and phone are never stored or served in the clear', async t => {
+  const database = scratch(t);
+  const api = await start(t, database);
+  const { status, body } = await api.post('/api/users', robin);
+  assert.equal(status, 201);
+  assert.deepEqual(Object.keys(body).sort(), ['createdAt', 'id', 'username']);
+  assert.equal(body.username, '@robin');
+  assert.ok(!JSON.stringify(body).includes('example.org') && !JSON.stringify(body).includes('5550199'));
+  await api.post('/api/users', sam);
+  const everything = JSON.stringify(await api.forum(body));
+  for (const hidden of ['robin@example.org', 'sam@example.org', '5550199', '4155550100']) {
+    assert.ok(!everything.includes(hidden), `${hidden} leaked into the forum view`);
+  }
+  await api.stop();
+  const bytes = readFileSync(database);
+  for (const hidden of ['robin@example.org', 'sam@example.org', '3125550199', '4155550100', '555-0199']) {
+    assert.ok(!bytes.includes(hidden), `${hidden} is stored in the clear`);
+  }
+  assert.equal(statSync(join(database, '..', 'bndry-pepper.bin')).size, 32);
+});
+
+test('the same username, email and phone reclaim the account, however they are written', async t => {
+  const api = await start(t);
+  const first = await api.join(robin);
+  const again = await api.post('/api/users', { username: 'ROBIN', email: ' Robin@Example.ORG ', phone: '312-555-0199' });
+  assert.equal(again.status, 200);
+  assert.deepEqual(again.body, first);
+  assert.equal((await api.post('/api/users', { ...robin, phone: '+1 (312) 555 0199' })).status, 200,
+    'NANP +1 and the 10-digit local format name the same number');
+  assert.equal((await api.post('/api/users', { ...robin, phone: '+44 20 7946 0958' })).status, 409,
+    'a different international number is a partial match and is refused');
+});
+
+test('a username, email or phone that belongs to someone else is refused, and so is a seed name', async t => {
+  const api = await start(t);
+  await api.join(robin);
+  const claimed = [
+    { ...sam, username: '@robin' },
+    { ...sam, email: robin.email },
+    { ...sam, phone: '312.555.0199' },
+    { ...sam, phone: '+1 (312) 555-0199' },
+    { ...robin, phone: sam.phone },
+    { ...sam, username: '@mira' },
+  ];
+  for (const fields of claimed) {
+    const { status, body } = await api.post('/api/users', fields);
+    assert.equal(status, 409, JSON.stringify(fields));
+    assert.match(body.error, /already claimed/);
+    assert.ok(!JSON.stringify(body).includes('robin'), 'the error does not say who owns it');
+  }
+  assert.equal((await api.post('/api/users', sam)).status, 201, 'refusals created nothing');
+});
+
+test('registration needs exactly a username, an email and a phone, and has no password', async t => {
+  const api = await start(t);
+  const bad = [
+    {}, { username: '@a1', email: 'a@example.org' }, { ...sam, password: 'hunter2' }, { ...sam, username: '@' },
+    { ...sam, username: 'two words' }, { ...sam, email: 'not-an-email' }, { ...sam, phone: 'call me' },
+    { ...sam, phone: '12345' }, { ...sam, phone: '1'.repeat(20) },
+  ];
+  for (const fields of bad) assert.equal((await api.post('/api/users', fields)).status, 400, JSON.stringify(fields));
+});
+
+test('anyone can read; writes need a claimed id, the same origin, JSON and a sane size', async t => {
+  const api = await start(t);
+  const view = await api.forum();
+  assert.equal(view.currentUser, null);
+  assert.ok(view.channels.every(c => c.visibility === 'public'));
+  assert.ok(!JSON.stringify(view).includes('rollback-rehearsal-notes'), 'private threads are hidden');
+  const writes = [['/api/threads', { channelId: 'boundaries', title: 'x', body: 'y', tag: 'RFC' }],
+    ['/api/replies', { threadId: 'double-delivery', body: 'hi' }], ['/api/channels', { name: 'a', description: 'b', visibility: 'public' }],
+    ['/api/reactions', { threadId: 'double-delivery', replyId: 'dd-r1', key: 'fire' }]];
+  for (const [path, body] of writes) {
+    assert.equal((await api.post(path, body)).status, 401, path);
+    assert.equal((await api.post(path, { ...body, userId: 'made-up' })).status, 401, path);
+  }
+  const me = await api.join(robin);
+  assert.equal((await api.post('/api/replies', { userId: me.id, threadId: 'double-delivery', body: 'a' },
+    { origin: 'https://other.example' })).status, 403);
+  const text = await fetch(api.origin + '/api/replies', { method: 'POST', headers: { 'content-type': 'text/plain', origin: api.origin }, body: '{}' });
+  assert.equal(text.status, 415);
+  assert.equal((await api.post('/api/replies', { userId: me.id, threadId: 'double-delivery', body: 'x'.repeat(40000) })).status, 413);
+  assert.equal((await fetch(api.origin + '/api/users', { headers: { origin: api.origin } })).status, 405);
+});
+
+test('channels, threads, replies and reactions survive a restart, and private rooms stay private', async t => {
+  const database = scratch(t);
+  let api = await start(t, database);
+  const robinId = await api.join(robin);
+  const samId = await api.join(sam);
+
+  const hiddenRoom = await api.post('/api/channels', { userId: robinId.id, name: 'Release Prep', description: 'Rollout notes', visibility: 'private' });
+  assert.equal(hiddenRoom.status, 201);
+  assert.equal(hiddenRoom.body.id, 'release-prep');
+  assert.deepEqual(hiddenRoom.body.members, ['@robin']);
+  assert.equal((await api.post('/api/channels', { userId: samId.id, name: 'release-prep', description: 'dup', visibility: 'public' })).status, 409);
+  const open = await api.post('/api/channels', { userId: samId.id, name: 'build-farm', description: 'Compilers', visibility: 'public' });
+  assert.equal(open.status, 201);
+
+  const plain = await api.post('/api/threads', { userId: robinId.id, channelId: 'release-prep', title: 'Is the downgrade safe?', body: 'Empty tables only.', tag: 'Incident' });
+  assert.equal(plain.status, 201);
+  const drawn = await api.post('/api/threads', { userId: samId.id, channelId: 'build-farm', title: 'Cache boundary', body: 'Where does it leak?',
+    tag: 'Boundary', edges: '[Runner] -> [Cache] : read\n[Runner] --> [Network] : fetch' });
+  assert.equal(drawn.status, 201);
+  assert.deepEqual(drawn.body.nodes.map(n => n.label), ['Runner', 'Cache', 'Network']);
+  assert.equal(drawn.body.edges[1].dashed, true);
+
+  for (const [fields, message] of [
+    [{ title: ' ', body: 'x', tag: 'RFC' }, /title/], [{ title: 'x', body: 'y', tag: 'Question' }, /tag/],
+    [{ title: 'x', body: 'y', tag: 'RFC', edges: 'nonsense' }, /Line 1/],
+  ]) {
+    const refused = await api.post('/api/threads', { userId: samId.id, channelId: 'build-farm', ...fields });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, message);
+  }
+
+  // Sam is not in the private room: it is invisible and every write to it is refused.
+  assert.ok(!(await api.forum(samId)).channels.some(c => c.id === 'release-prep'));
+  assert.ok(!(await api.forum()).channels.some(c => c.id === 'release-prep'));
+  for (const [path, body] of [['/api/threads', { channelId: 'release-prep', title: 'x', body: 'y', tag: 'RFC' }],
+    ['/api/replies', { threadId: plain.body.id, body: 'sneak' }],
+    ['/api/reactions', { threadId: plain.body.id, replyId: 'rehearsal-r1', key: 'fire' }],
+    ['/api/channels/invite', { channelId: 'release-prep', invitee: '@sam' }]]) {
+    assert.equal((await api.post(path, { userId: samId.id, ...body })).status, 404, path);
+  }
+
+  // Invite by registered email: the email resolves to a username and is never shown.
+  const invited = await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: 'SAM@example.org' });
+  assert.equal(invited.status, 200);
+  assert.deepEqual(invited.body, { member: '@sam', members: ['@robin', '@sam'] });
+  assert.ok(!JSON.stringify(invited.body).includes('example.org'));
+  assert.equal((await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: '@sam' })).status, 409);
+  assert.equal((await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: 'stranger@example.org' })).status, 404);
+  assert.equal((await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: '(415) 555-0100' })).status, 409, 'a parenthesized phone resolves to the existing member');
+  assert.equal((await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: '@stranger' })).status, 404, 'an unclaimed handle cannot be added');
+  assert.equal((await api.post('/api/channels/invite', { userId: samId.id, channelId: 'build-farm', invitee: '@robin' })).status, 400, 'public rooms need no invite');
+
+  const reply = await api.post('/api/replies', { userId: samId.id, threadId: drawn.body.id, body: 'Pin the cache key.', pinNodeId: 'n2', verdict: 'BOUNDARY-FIX', code: 'key = hash(inputs)' });
+  assert.equal(reply.status, 201);
+  assert.equal(reply.body.pinLabel, 'Cache');
+  assert.equal(reply.body.verdictTone, 'amber');
+  for (const fields of [{ pinNodeId: 'n9' }, { verdict: 'LGTM' }, { body: '' }]) {
+    assert.equal((await api.post('/api/replies', { userId: samId.id, threadId: drawn.body.id, body: 'ok', ...fields })).status, 400);
+  }
+  const mine = await api.post('/api/replies', { userId: samId.id, threadId: plain.body.id, body: 'Check row counts first.' });
+  assert.equal(mine.status, 201);
+
+  const on = await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key: 'fire' });
+  assert.equal(on.body.pressed, true);
+  assert.equal(on.body.reactions.fire, 7, 'the seeded 6 plus one');
+  assert.equal(on.body.reacted.fire, true);
+  assert.equal((await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key: 'bogus' })).status, 400);
+  assert.equal((await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'dd-r1', key: 'fire' })).status, 404);
+
+  await api.stop();
+  api = await start(t, database);
+  const afterRobin = await api.forum(robinId);
+  const afterSam = await api.forum(samId);
+  assert.equal(afterRobin.currentUser, '@robin');
+  assert.deepEqual(afterRobin.channels.find(c => c.id === 'release-prep').members, ['@robin', '@sam']);
+  assert.ok(afterSam.channels.some(c => c.id === 'release-prep'), 'the invite persisted');
+  assert.ok(!(await api.forum()).channels.some(c => c.id === 'release-prep'));
+  const saved = afterSam.threads.find(t => t.id === drawn.body.id);
+  assert.equal(saved.replies[0].pinNodeId, 'n2');
+  assert.equal(saved.replies[0].code, 'key = hash(inputs)');
+  const room = afterRobin.threads.find(t => t.id === plain.body.id);
+  assert.deepEqual(room.replies.map(r => r.author), ['@sam']);
+  const seeded = afterRobin.threads.find(t => t.id === 'path-resolution-boundary').replies.find(r => r.id === 'path-r1');
+  assert.equal(seeded.reactions.fire, 7);
+  assert.equal(seeded.reacted.fire, true);
+  assert.equal(afterSam.threads.find(t => t.id === 'path-resolution-boundary').replies[0].reacted.fire, false);
+  const off = await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key: 'fire' });
+  assert.equal(off.body.pressed, false);
+  assert.equal(off.body.reactions.fire, 6);
+  assert.deepEqual((await api.join(robin)).id, robinId.id, 'the account survives too');
+});
+
+test('seeding is idempotent and the pepper file stays put across restarts', async t => {
+  const database = scratch(t);
+  let api = await start(t, database);
+  const first = await api.forum();
+  const pepper = readFileSync(join(database, '..', 'bndry-pepper.bin'));
+  await api.stop();
+  api = await start(t, database);
+  const second = await api.forum();
+  assert.equal(second.threads.length, first.threads.length);
+  assert.equal(second.channels.length, first.channels.length);
+  assert.ok(readFileSync(join(database, '..', 'bndry-pepper.bin')).equals(pepper));
+});
+
+test('writes are rate limited per address', async t => {
+  const api = await start(t);
+  const me = await api.join(robin);
+  let last;
+  for (let i = 0; i < 21; i++) {
+    last = await api.post('/api/replies', { userId: me.id, threadId: 'double-delivery', body: 'note ' + i });
+    if (last.status === 429) break;
+  }
+  assert.equal(last.status, 429);
+});
+
+test('an unwritable storage path answers 503 and creates nothing beside it', async t => {
+  const occupied = join(dirname(scratch(t)), 'occupied-dir');
+  mkdirSync(occupied);
+  const api = await start(t, occupied);
+  assert.equal((await api.post('/api/users', robin)).status, 503);
+  assert.ok(!existsSync(join(occupied, '..', 'bndry-pepper.bin')));
+});

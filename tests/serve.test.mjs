@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
+const root = fileURLToPath(new URL('..', import.meta.url));
+
 function fixture(t) {
-  const dir = mkdtempSync(resolve('.astro', 'host-'));
+  mkdirSync(join(root, '.astro'), { recursive: true });
+  const dir = mkdtempSync(join(root, '.astro', 'host-'));
   const children = new Set();
   t.after(async () => {
     await Promise.all([...children].map(stop => stop()));
@@ -16,6 +20,7 @@ function fixture(t) {
 
   async function start(database, trustProxy) {
     const child = spawn(process.execPath, ['server/serve.mjs'], {
+      cwd: root,
       env: { ...process.env, PORT: '0', BNDRY_DB_PATH: database, BNDRY_TRUST_PROXY: trustProxy },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -40,10 +45,7 @@ function fixture(t) {
   return { database: join(dir, 'nested', 'feed.sqlite'), start };
 }
 
-const entry = {
-  kind: 'vector', target: 'mbt:v2', handle: '@robin', title: 'Missing path',
-  note: 'Checked on disk', payload: { query: 'missing.txt', expected: 'absence' },
-};
+const entry = { username: '@robin', email: 'robin@example.org', phone: '(312) 555-0199' };
 
 const https = origin => ({ Origin: origin.replace(/^http:/, 'https:') });
 const http = origin => ({ Origin: origin });
@@ -62,11 +64,11 @@ for (const [name, trustProxy, originHeaders, headers, status] of [
   ['accepts plain same-origin HTTP without forwarding', '1', http, {}, 201],
   ['accepts a missing origin behind a trusted proxy', '1', () => ({}), forwarded, 201],
 ]) {
-  test('contribution POST ' + name, async t => {
+  test('forum POST ' + name, async t => {
     const { database, start } = fixture(t);
     const host = await start(database, trustProxy);
     assert.ok(host.origin, host.errors);
-    const response = await fetch(host.origin + '/api/contributions', {
+    const response = await fetch(host.origin + '/api/users', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...originHeaders(host.origin), ...headers },
       body: JSON.stringify(entry),
     });
@@ -74,30 +76,35 @@ for (const [name, trustProxy, originHeaders, headers, status] of [
   });
 }
 
-test('the Node host serves Astro and reads a same-origin contribution after restart', async t => {
+test('the Node host serves Astro and keeps a claimed username after restart', async t => {
   const { database, start } = fixture(t);
   const host = await start(database);
   assert.ok(host.origin, host.errors);
-  const page = await fetch(host.origin + '/primitives?source=test');
+  const page = await fetch(host.origin + '/guardrails?source=test');
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /^text\/html/);
-  assert.equal(await page.text(), readFileSync('dist/primitives/index.html', 'utf8'));
+  assert.equal(await page.text(), readFileSync(join(root, 'dist/guardrails/index.html'), 'utf8'));
   assert.equal((await fetch(host.origin + '/health')).status, 200);
-  const response = await fetch(host.origin + '/api/contributions', {
+  const response = await fetch(host.origin + '/api/users', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: host.origin },
     body: JSON.stringify(entry),
   });
   assert.equal(response.status, 201);
   const saved = await response.json();
   assert.ok(saved.id && saved.createdAt);
-  assert.deepEqual(saved, { ...entry, id: saved.id, createdAt: saved.createdAt });
+  assert.deepEqual(saved, { id: saved.id, username: '@robin', createdAt: saved.createdAt });
   await host.stop();
   assert.equal(readFileSync(database).subarray(0, 15).toString(), 'SQLite format 3');
   const restarted = await start(database);
   assert.ok(restarted.origin, restarted.errors);
-  const feed = await fetch(restarted.origin + '/api/contributions?kind=vector&target=mbt%3Av2');
-  assert.equal(feed.status, 200);
-  assert.deepEqual(await feed.json(), [saved]);
+  const again = await fetch(restarted.origin + '/api/users', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: restarted.origin },
+    body: JSON.stringify({ ...entry, phone: '312-555-0199', email: 'ROBIN@example.org' }),
+  });
+  assert.equal(again.status, 200);
+  assert.deepEqual(await again.json(), saved);
+  const forum = await (await fetch(restarted.origin + '/api/forum')).json();
+  assert.ok(forum.channels.length >= 5 && forum.threads.length >= 5);
 });
 
 test('an unwritable database path fails closed before health can report success', async t => {
@@ -127,8 +134,11 @@ test('only built pages and assets are public', async t => {
   const { database, start } = fixture(t);
   const host = await start(database);
   assert.ok(host.origin, host.errors);
-  for (const path of ['/', '/channels/', '/studies', '/hub', '/pricing']) {
+  for (const path of ['/', '/channels/', '/guardrails']) {
     assert.equal((await fetch(host.origin + path)).status, 200, path);
+  }
+  for (const path of ['/studies', '/hub', '/pricing', '/primitives']) {
+    assert.equal((await fetch(host.origin + path)).status, 404, path);
   }
   const icon = await fetch(host.origin + '/favicon.svg', { method: 'HEAD' });
   assert.equal(icon.status, 200);

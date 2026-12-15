@@ -1,48 +1,104 @@
 import seed from '../data/threads.json' with { type: 'json' };
-import { openForum, storageKey } from './forum.js';
 import { wireDialogs } from './dialogs.js';
 import { diagram, mermaid, previewSelection } from './diagram.js';
 import { parseGraph, TEMPLATES } from './composer.js';
 import {
-  nodeFilters, directory, channelList, threadList, channelUrl, threadUrl,
-  answers, byline, metadata, reactionLabel,
+  nodeFilters, channelList, threadList, channelUrl, threadUrl, answers, byline, metadata, reactionLabel,
 } from './discussion.js';
+import { VERDICTS } from './rules.js';
+import { wireTip } from './tip.js';
 
+const identityKey = 'bndry.identity.v1';
 const $ = selector => document.querySelector(selector);
-const app = openForum(seed, {
-  getItem: key => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-});
-const { currentUser, channels, threads } = app.view();
-const params = new URLSearchParams(location.search);
-const user = $('#current-user');
-user.value = currentUser;
-user.addEventListener('change', () => {
+
+function read(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function write(key, value) {
+  try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* Storage may be off. */ }
+}
+
+// The tip stays hidden once dismissed. The inline script in the page hides it before paint.
+wireTip($('#usage-tip'), $('#dismiss-tip'), localStorage);
+
+let me = (() => {
   try {
-    app.switchUser(user.value);
-    location.replace('/');
-  } catch (error) {
-    user.value = currentUser;
-    $('.local-info').textContent = error.message;
+    const saved = JSON.parse(read(identityKey));
+    return saved?.id && saved?.username ? { id: saved.id, username: saved.username } : null;
+  } catch { return null; }
+})();
+
+const status = message => { $('#status').textContent = message; };
+
+function renderIdentity() {
+  $('#identity-label').textContent = me ? me.username : 'Claim a username';
+}
+
+async function api(path, body, { anonymous = false } = {}) {
+  const init = body === undefined
+    ? { headers: { 'X-Bndry-User-Id': me?.id ?? '' } }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(anonymous ? body : { userId: me?.id, ...body }) };
+  const response = await fetch(path, { mode: 'same-origin', credentials: 'omit', cache: 'no-store', ...init });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && me) {
+      me = null;
+      write(identityKey, null);
+      renderIdentity();
+      throw new Error('That username is not on the server any more. Claim it again.');
+    }
+    if (response.status === 429) throw new Error('Too many posts. Try again in a minute.');
+    throw new Error(data.error || 'Something went wrong. Try again.');
   }
-});
+  return data;
+}
 
-// Recheck membership on back/forward navigation or changes from another tab.
-window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-window.addEventListener('storage', event => {
-  if (!event.key || event.key === storageKey) location.reload();
-});
+// Read-only copy of the public seed, used when the live forum cannot be reached.
+function offline() {
+  const channels = seed.channels.filter(c => c.visibility === 'public');
+  const threads = seed.threads.filter(t => channels.some(c => c.id === t.channel)).map(t => ({
+    ...t,
+    summary: t.summary,
+    replies: t.replies.map(r => ({
+      ...r, reactions: { fire: 0, target: 0, test: 0, ...r.reactions }, reacted: {},
+      verdictTone: r.verdict ? VERDICTS[r.verdict] : undefined,
+      pinLabel: t.nodes.find(n => n.id === r.pinNodeId)?.label,
+    })),
+  }));
+  return { currentUser: null, channels, threads };
+}
 
-const { openDialog } = wireDialogs(document, window);
+let pending = null;
+const { openDialog } = (() => {
+  // Gate the actions that need a username before the generic dialog wiring runs.
+  for (const button of document.querySelectorAll('[data-open="composer"], [data-open="create"], [data-open="invite"]')) {
+    button.addEventListener('click', event => {
+      if (me) return;
+      event.stopImmediatePropagation();
+      pending = () => button.click();
+      $('[data-signout]').hidden = true;
+      openIdentity(button);
+    }, true);
+  }
+  return wireDialogs(document, window);
+})();
+
+function openIdentity(opener) {
+  $('[data-signout]').hidden = !me;
+  openDialog($('#identity'), opener);
+}
+
+$('#identity-trigger').addEventListener('click', () => { $('[data-signout]').hidden = !me; });
 
 function submit(selector, handler) {
   const form = $(selector);
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     const output = form.querySelector('output');
     output.textContent = '';
     try {
-      handler(Object.fromEntries(new FormData(form)), output);
+      await handler(Object.fromEntries(new FormData(form)), output);
       if (form.id !== 'thread-reply-form') form.reset();
       form.closest('dialog')?.close();
     } catch (error) {
@@ -51,126 +107,38 @@ function submit(selector, handler) {
   });
 }
 
-submit('#create form', fields => {
-  const channel = app.createChannel(fields);
-  location.assign(channelUrl(channel.id));
+submit('#identity form', async fields => {
+  const saved = await api('/api/users', fields, { anonymous: true });
+  me = { id: saved.id, username: saved.username };
+  write(identityKey, JSON.stringify(me));
+  renderIdentity();
+  status('Signed in as ' + me.username + '.');
+  const next = pending;
+  pending = null;
+  if (next) setTimeout(next, 0);
 });
 
-function initDirectory() {
-  const search = $('#search');
-  const scopes = document.querySelectorAll('[data-scope]');
-  let privateOnly = false;
-  function refresh() {
-    $('#directory').innerHTML = directory(app.view(), search.value, privateOnly);
+$('[data-signout]').addEventListener('click', () => {
+  me = null;
+  pending = null;
+  write(identityKey, null);
+  renderIdentity();
+  $('#identity').close();
+  location.reload();
+});
+renderIdentity();
+
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+const params = new URLSearchParams(location.search);
+
+async function load() {
+  try {
+    return await api('/api/forum');
+  } catch {
+    status('The live forum is unreachable. Showing a read-only copy; posting is off.');
+    return offline();
   }
-  for (const button of scopes) {
-    button.addEventListener('click', () => {
-      for (const tab of scopes) tab.setAttribute('aria-pressed', String(tab === button));
-      privateOnly = button.dataset.scope === 'private';
-      refresh();
-    });
-  }
-  search.addEventListener('input', refresh);
-  refresh();
-}
-
-function initChannel() {
-  const selected = threads.find(t => t.id === params.get('thread'));
-  const id = params.has('thread') ? selected?.channel : params.get('channel') ?? seed.channels[0].id;
-  const channel = channels.find(c => c.id === id);
-  if (!channel) {
-    location.replace('/');
-    return;
-  }
-  const items = threads.filter(t => t.channel === id);
-  const thread = selected || items[0];
-  $('#channel-name').textContent = '#' + channel.name;
-  $('#channel-topic').textContent = channel.topic;
-  document.title = (thread ? thread.title + ' | ' : '') + '#' + channel.name + ' | bndry.dev';
-  $('#channel-links').innerHTML = channelList(channels, threads, channel);
-  const rooms = $('#switch-channel');
-  rooms.replaceChildren(...channels.map(c =>
-    new Option('#' + c.name + (c.visibility === 'private' ? ' (private)' : ''), c.id)));
-  rooms.value = id;
-  rooms.addEventListener('change', () => location.assign(channelUrl(rooms.value)));
-  $('#ws-thread-list').innerHTML = threadList(items, thread);
-  $('#question-count').textContent = items.length;
-  const menu = $('#switch-thread');
-  menu.replaceChildren(...items.map((t, i) => new Option((i + 1) + '. ' + t.title, t.id)));
-  menu.hidden = !thread;
-  if (thread) menu.value = thread.id;
-  menu.addEventListener('change', () => location.assign(threadUrl(menu.value)));
-
-  if (channel.visibility === 'private') {
-    $('#membership').hidden = false;
-    function renderMembers(members) {
-      $('#members').replaceChildren(...members.map(name => {
-        const item = document.createElement('li');
-        item.textContent = name;
-        return item;
-      }));
-    }
-    renderMembers(channel.members);
-    submit('#invite form', ({ identity }) => {
-      const member = app.invite(id, identity);
-      renderMembers(app.view().channels.find(c => c.id === id).members);
-      $('.local-info').textContent = member + ' joined #' + channel.name + ' in this browser.';
-    });
-  }
-
-  $('#reset-title').textContent = 'Reset local changes in #' + channel.name + '?';
-  submit('#reset-local form', () => {
-    app.resetLocal(id);
-    const kept = app.view().threads.find(t => t.id === thread?.id && t.channel === id);
-    location.replace(kept ? threadUrl(kept.id, $('#node-select').value) : channelUrl(id));
-  });
-
-  $('#ask-title').textContent = 'Ask in #' + channel.name;
-  initComposer(id);
-  if (location.hash === '#composer') openDialog($('#composer'), $('[data-open="composer"]'));
-  $('#question').hidden = !thread;
-  $('#no-questions').hidden = Boolean(thread);
-  if (!thread) return;
-
-  $('#question-title').textContent = thread.title;
-  $('#question-body').textContent = thread.summary;
-  $('#byline').innerHTML = byline(thread);
-  $('#question-meta').innerHTML = metadata(thread);
-  function refresh() {
-    Object.assign(thread, app.view().threads.find(t => t.id === thread.id));
-  }
-  const render = initAnswers(thread);
-  render(params.get('node'));
-  submit('#thread-reply-form', ({ body, pin, verdict, code }, output) => {
-    const reply = app.answer(thread.id, body, pin, { verdict, code });
-    refresh();
-    $('#question-meta').innerHTML = metadata(thread);
-    $('#ws-thread-list').innerHTML = threadList(items, thread);
-    render(reply.pinNodeId);
-    $('#reply-body').value = $('#reply-verdict').value = $('#reply-example textarea').value = '';
-    $('#reply-example').open = false;
-    output.textContent = 'Answer saved in this browser.';
-    const list = $('#thread-replies-list');
-    list.scrollTop = list.scrollHeight;
-  });
-
-  $('#thread-replies-list').addEventListener('click', event => {
-    const button = event.target.closest('[data-react]');
-    if (!button) return;
-    const replyId = button.closest('[data-reply-id]').dataset.replyId;
-    const key = button.dataset.react;
-    const output = $('#thread-reply-form output');
-    try {
-      const pressed = app.toggleReaction(thread.id, replyId, key);
-      refresh();
-      const reply = thread.replies.find(r => r.id === replyId);
-      button.setAttribute('aria-pressed', String(pressed));
-      button.textContent = reactionLabel(reply, key);
-      output.textContent = '';
-    } catch (error) {
-      output.textContent = error.message;
-    }
-  });
 }
 
 function drawGraph(canvas, thread, prefix) {
@@ -180,7 +148,7 @@ function drawGraph(canvas, thread, prefix) {
   canvas.innerHTML = diagram(thread, compact, prefix);
 }
 
-function initComposer(id) {
+function initComposer(channelId) {
   const form = $('#diagram-composer-form');
   const edges = $('#composer-edges');
   const preview = $('#composer-preview');
@@ -193,7 +161,7 @@ function initComposer(id) {
     try {
       const graph = parseGraph(edges.value);
       preview.hidden = false;
-      drawGraph($('#preview-svg'), { id: 'custom-preview', replies: [], ...graph }, 'preview');
+      drawGraph($('#preview-svg'), { id: 'thread-preview', replies: [], ...graph }, 'preview');
     } catch (e) {
       error.textContent = e.message;
     }
@@ -202,6 +170,7 @@ function initComposer(id) {
     button.addEventListener('click', () => {
       const template = TEMPLATES[button.dataset.template];
       form.elements.title.value = template.title;
+      form.elements.tag.value = template.tag;
       form.elements.body.value = template.summary;
       edges.value = template.edges;
       attachment.open = true;
@@ -216,14 +185,13 @@ function initComposer(id) {
     preview.hidden = true;
     error.textContent = '';
   });
-  submit('#diagram-composer-form', fields => {
-    const graph = fields.edges.trim() ? parseGraph(fields.edges) : undefined;
-    const created = app.ask(id, fields, graph);
+  submit('#diagram-composer-form', async fields => {
+    const created = await api('/api/threads', { channelId, ...fields });
     location.assign(threadUrl(created.id));
   });
 }
 
-function initAnswers(thread) {
+function initAnswers(thread, onNodeChange) {
   const list = $('#thread-replies-list');
   const drawing = $('.drawing');
   const canvas = $('#diagram-svg');
@@ -234,12 +202,10 @@ function initAnswers(thread) {
   const hasGraph = Boolean(nodes.length);
   drawing.hidden = pin.hidden = filter.hidden = !hasGraph;
   $('#reply-verdict').hidden = $('#reply-example').hidden = !hasGraph;
-  $('#answer-heading').textContent = hasGraph ? 'Critiques' : 'Answers';
+  $('#answer-heading').textContent = hasGraph ? 'Critiques' : 'Replies';
   legend.innerHTML = nodeFilters(nodes);
-  for (const node of nodes) {
-    pin.add(new Option(node.label, node.id));
-    filter.add(new Option(node.label, node.id));
-  }
+  pin.replaceChildren(new Option('General reply', ''), ...nodes.map(n => new Option(n.label, n.id)));
+  filter.replaceChildren(new Option('All nodes', ''), ...nodes.map(n => new Option(n.label, n.id)));
   let zoom = 100;
   function setZoom(value) {
     zoom = Math.min(200, Math.max(75, value));
@@ -270,11 +236,11 @@ function initAnswers(thread) {
     $('#copy-link').dataset.copy = new URL(href, location.origin).href;
     if (location.pathname + location.search !== href) history.replaceState(null, '', href + location.hash);
     if (hasGraph) markSelection();
+    onNodeChange?.(active);
   }
 
   function focusNode(id) {
-    const node = [...canvas.querySelectorAll('[data-node-id]')].find(n => n.dataset.nodeId === id);
-    node?.focus();
+    [...canvas.querySelectorAll('[data-node-id]')].find(n => n.dataset.nodeId === id)?.focus();
   }
 
   function draw() {
@@ -302,7 +268,7 @@ function initAnswers(thread) {
         toggle(node.dataset.nodeId);
       }
     });
-    $('#question').addEventListener('click', event => {
+    $('#thread').addEventListener('click', event => {
       const el = event.target.closest('button, [data-node-id]');
       if (!el) return;
       const { nodeId, jumpNode, filterNode, zoom: step } = el.dataset;
@@ -321,5 +287,114 @@ function initAnswers(thread) {
   };
 }
 
-if ($('#directory')) initDirectory();
-else initChannel();
+async function init() {
+  const state = await load();
+  const { channels, threads } = state;
+  const selected = threads.find(t => t.id === params.get('thread'));
+  const id = params.has('thread') ? selected?.channel : params.get('channel') ?? channels[0]?.id;
+  const channel = channels.find(c => c.id === id);
+  if (!channel) {
+    if (location.pathname + location.search !== '/') location.replace('/');
+    return;
+  }
+  const items = threads.filter(t => t.channel === id);
+  const thread = selected || items[0];
+  $('#channel-name').textContent = '#' + channel.name;
+  $('#channel-topic').textContent = channel.topic;
+  document.title = (thread ? thread.title + ' | ' : '') + '#' + channel.name + ' | bndry.dev';
+  $('#channel-links').innerHTML = channelList(channels, threads, channel);
+  const rooms = $('#switch-channel');
+  rooms.replaceChildren(...channels.map(c =>
+    new Option('#' + c.name + (c.visibility === 'private' ? ' (private)' : ''), c.id)));
+  rooms.value = id;
+  rooms.addEventListener('change', () => location.assign(channelUrl(rooms.value)));
+  $('#ws-thread-list').innerHTML = threadList(items, thread);
+  $('#thread-count').textContent = items.length;
+  const menu = $('#switch-thread');
+  menu.replaceChildren(...items.map((t, i) => new Option((i + 1) + '. ' + t.title, t.id)));
+  menu.hidden = !thread;
+  if (thread) menu.value = thread.id;
+  menu.addEventListener('change', () => location.assign(threadUrl(menu.value)));
+
+  if (channel.visibility === 'private') {
+    $('#membership').hidden = false;
+    const renderMembers = members => {
+      $('#members').replaceChildren(...members.map(name => {
+        const item = document.createElement('li');
+        item.textContent = name;
+        return item;
+      }));
+    };
+    renderMembers(channel.members);
+    submit('#invite form', async ({ invitee }) => {
+      const result = await api('/api/channels/invite', { channelId: id, invitee });
+      renderMembers(result.members);
+      status(result.member + ' joined #' + channel.name + '.');
+    });
+  }
+
+  submit('#create form', async fields => {
+    const created = await api('/api/channels', fields);
+    location.assign(channelUrl(created.id));
+  });
+
+  $('#thread-form-title').textContent = 'New thread in #' + channel.name;
+  initComposer(id);
+  $('#thread').hidden = !thread;
+  $('#no-threads').hidden = Boolean(thread);
+  if (!thread) return;
+
+  $('#thread-title').textContent = thread.title;
+  $('#thread-body').textContent = thread.summary;
+  $('#byline').innerHTML = byline(thread);
+  $('#thread-meta').innerHTML = metadata(thread);
+  const render = initAnswers(thread);
+  render(params.get('node'));
+
+  async function refresh() {
+    const refreshed = await api('/api/forum');
+    Object.assign(thread, refreshed.threads.find(t => t.id === thread.id));
+    $('#thread-meta').innerHTML = metadata(thread);
+    $('#ws-thread-list').innerHTML = threadList(refreshed.threads.filter(t => t.channel === id), thread);
+  }
+
+  submit('#thread-reply-form', async ({ body, pin, verdict, code }, output) => {
+    if (!me) {
+      pending = () => $('#thread-reply-form').requestSubmit();
+      openIdentity($('#thread-reply-form button[type="submit"]'));
+      throw new Error('Claim a username to reply. Your text is kept.');
+    }
+    const reply = await api('/api/replies', { threadId: thread.id, body, pinNodeId: pin, verdict, code });
+    await refresh();
+    render(reply.pinNodeId);
+    $('#reply-body').value = $('#reply-verdict').value = $('#reply-example textarea').value = '';
+    $('#reply-example').open = false;
+    output.textContent = 'Reply posted.';
+    const list = $('#thread-replies-list');
+    list.scrollTop = list.scrollHeight;
+  });
+
+  $('#thread-replies-list').addEventListener('click', async event => {
+    const button = event.target.closest('[data-react]');
+    if (!button) return;
+    const output = $('#thread-reply-form output');
+    if (!me) {
+      pending = () => button.click();
+      openIdentity(button);
+      return;
+    }
+    try {
+      const replyId = button.closest('[data-reply-id]').dataset.replyId;
+      const result = await api('/api/reactions', { threadId: thread.id, replyId, key: button.dataset.react });
+      const reply = thread.replies.find(r => r.id === replyId);
+      Object.assign(reply, { reactions: result.reactions, reacted: result.reacted });
+      button.setAttribute('aria-pressed', String(result.pressed));
+      button.textContent = reactionLabel(reply, button.dataset.react);
+      output.textContent = '';
+    } catch (error) {
+      output.textContent = error.message;
+    }
+  });
+}
+
+init();

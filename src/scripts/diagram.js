@@ -84,7 +84,7 @@ function fitted(text, width) {
 
 export function featuredThreads({ channels, threads }) {
   const publicRooms = new Set(channels.filter(c => c.visibility === 'public').map(c => c.id));
-  return ['ed25519-same-user-key', 'mcp-egress-sandbox', 'shell-bypass-inversion']
+  return ['path-resolution-boundary', 'egress-allowlist', 'shell-after-edit-denial']
     .map(id => threads.find(t => t.id === id && publicRooms.has(t.channel) && t.nodes?.length))
     .filter(Boolean);
 }
@@ -102,7 +102,7 @@ export function previewSelection(thread, nodeId) {
 export function diagram(thread, compact = false, prefix = '') {
   const scope = prefix ? prefix.replace(/[^a-zA-Z0-9_-]/g, '_') + '-' : '';
   const { nodes, replies } = thread;
-  const points = new Map(nodes.map((n, i) => [n.id, position(i, nodes.length, thread.id.startsWith('custom-'), compact)]));
+  const points = new Map(nodes.map((n, i) => [n.id, position(i, nodes.length, thread.id.startsWith('custom-') || thread.id.startsWith('thread-'), compact)]));
   const labels = [];
   const edges = thread.edges.map(edge => {
     const from = points.get(edge.from);
@@ -130,7 +130,7 @@ export function diagram(thread, compact = false, prefix = '') {
     const label = escapeText(n.label);
     return `<g class="diag-node${risk ? ' risk' : ''}" transform="translate(${x - 100} ${y - 55})"
       data-node-id="${id}" data-tone="${escapeText(n.tone || 'cyan')}" role="button" tabindex="0" aria-pressed="false"
-      aria-label="${label}, ${pinned.length} ${pinned.length === 1 ? 'answer' : 'answers'}">
+      aria-label="${label}, ${pinned.length} ${pinned.length === 1 ? 'reply' : 'replies'}">
       <rect class="node-rect" width="200" height="110" rx="5"/>
       <g transform="translate(14 13)">${icon(n.icon, 25)}</g>
       <text x="14" y="65" class="node-title"${fitted(n.label, 21)}>${label}</text>

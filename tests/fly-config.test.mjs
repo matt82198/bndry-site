@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { Server } from 'node:http';
 import { join, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 // Only the tables, table arrays and scalar values used in fly.toml.
@@ -35,7 +36,7 @@ test('Fly keeps SQLite directly inside the only volume', () => {
   assert.equal(posix.dirname(posix.normalize(file)), mounts[0].destination);
 });
 
-test('Fly enables HTTPS forwarding for the contribution handler', () => {
+test('Fly enables HTTPS forwarding for the forum handler', () => {
   assert.equal(readConfig().env.BNDRY_TRUST_PROXY, '1');
 });
 
@@ -78,12 +79,17 @@ test('Fly uses the default Node port and probes the live SQLite health route', a
   assert.equal(check.path, '/health');
 
   // Observe the real default without competing for port 8080 on the test host.
-  const dir = mkdtempSync(join('.astro', 'fly-'));
+  const astro = fileURLToPath(new URL('../.astro', import.meta.url));
+  mkdirSync(astro, { recursive: true });
+  const dir = mkdtempSync(join(astro, 'fly-'));
   const env = process.env;
   let server;
   t.after(async () => {
     process.env = env;
-    if (server) await new Promise(resolve => server.close(resolve));
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   });
   process.env = { ...env, BNDRY_DB_PATH: join(dir, 'test.sqlite') };
@@ -99,4 +105,30 @@ test('Fly uses the default Node port and probes the live SQLite health route', a
   const response = await fetch('http://127.0.0.1:' + server.address().port + check.path);
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'ok');
+});
+
+// Every file the server loads at run time must be copied into the final image stage.
+test('the runtime image contains every source file the server imports', () => {
+  const runtime = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8').split(/^FROM /m).at(-1);
+  const copied = runtime.split(/\r?\n/).filter(line => /^COPY\s/.test(line) && !line.includes('--from='))
+    .flatMap(line => line.trim().split(/\s+/).slice(1, -1).map(source => source.replace(/^\.\//, '').replace(/\/$/, '')));
+  const inImage = file => copied.some(source => file === source || file.startsWith(source + '/'));
+
+  const needed = new Set();
+  function visit(file) {
+    if (needed.has(file)) return;
+    needed.add(file);
+    const code = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    const dir = posix.dirname(file);
+    for (const [, spec] of code.matchAll(/(?:from\s+|import\s*\(\s*|new URL\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const target = posix.normalize(posix.join(dir, spec));
+      if (target.startsWith('src/') || target.startsWith('server/')) visit(target);
+    }
+  }
+  for (const file of readdirSync(new URL('../server/', import.meta.url)).filter(name => name.endsWith('.mjs'))) {
+    visit('server/' + file);
+  }
+  const fromSrc = [...needed].filter(file => file.startsWith('src/'));
+  assert.ok(fromSrc.includes('src/scripts/identity.js') && fromSrc.includes('src/data/threads.json'), 'the walk found the real imports');
+  for (const file of fromSrc) assert.ok(inImage(file), `${file} is imported by the server but not copied into the image`);
 });

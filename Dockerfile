@@ -12,7 +12,8 @@ WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY server ./server
-COPY src/scripts/contributions.js src/scripts/dialogs.js ./src/scripts/
+COPY src/scripts/identity.js src/scripts/rules.js src/scripts/composer.js ./src/scripts/
+COPY src/data/threads.json ./src/data/
 RUN mkdir /app/data && chown node:node /app/data
 USER node
 RUN test -w /app/data && command -v setpriv

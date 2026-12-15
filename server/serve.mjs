@@ -1,13 +1,13 @@
 import { accessSync, constants, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { createContributionsHandler } from './contributions.mjs';
+import { createForumHandler } from './forum.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const dist = join(root, 'dist');
 const database = resolve(process.env.BNDRY_DB_PATH || join(root, 'data', 'contributions.sqlite'));
 const port = Number(process.env.PORT ?? 8080);
-const contributions = createContributionsHandler({ database });
+const forum = createForumHandler({ database });
 
 // Keep the small static build in memory. Requests never become filesystem paths.
 const types = {
@@ -31,7 +31,7 @@ for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true }))
 
 function checkDatabase() {
   accessSync(dirname(database), constants.W_OK);
-  if (!contributions.check()) throw new Error('SQLite probe failed');
+  if (!forum.check()) throw new Error('SQLite probe failed');
   accessSync(database, constants.W_OK);
   // A privileged process may pass access() even when the file is marked read-only.
   if (!(statSync(database).mode & 0o222)) throw new Error('Read-only database file');
@@ -56,7 +56,7 @@ const server = createServer((req, res) => {
   } catch {
     return res.writeHead(400).end();
   }
-  if (path === '/api/contributions') return contributions(req, res);
+  if (path.startsWith('/api/')) return forum(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
   }
@@ -79,7 +79,7 @@ const server = createServer((req, res) => {
   res.end(asset.body);
 });
 
-server.on('close', contributions.close);
+server.on('close', forum.close);
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
 server.listen(port, '0.0.0.0', () => {
   console.log('Listening on http://0.0.0.0:' + server.address().port);

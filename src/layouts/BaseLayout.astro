@@ -1,6 +1,5 @@
 ---
 import '../styles/global.css';
-import seed from '../data/threads.json';
 
 interface Props {
   title: string;
@@ -11,15 +10,12 @@ interface Props {
 
 const {
   title,
-  description = 'Ask other developers for help with unsolved problems, theory, R&D and starter questions.',
+  description = 'Developer threads about trust boundaries: where a line sits, what crosses it, and how it fails.',
   activePath,
   wide = false,
 } = Astro.props;
 
 const forum = activePath === '/' || activePath === '/channels';
-const resources = [
-  ['/hub', 'Registry'], ['/primitives', 'Primitives'], ['/studies', 'Studies'], ['/pricing', 'Config lab'],
-];
 ---
 <!doctype html>
 <html lang="en">
@@ -38,19 +34,16 @@ const resources = [
             <img src="/favicon.svg" alt="" width="26" height="26" />
           </span>
           <span>bndry.dev</span>
-          <span class="brand-badge">free · open</span>
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
-          {resources.map(([href, label]) => (
-            <a href={href} aria-current={href === activePath ? 'page' : undefined}>{label}</a>
-          ))}
+          <a href="/guardrails" aria-current={activePath === '/guardrails' ? 'page' : undefined}>Guardrails</a>
         </nav>
-        {forum && <label class="identity">Current user
-          <select id="current-user">
-            {seed.users.map(user => <option>{user}</option>)}
-          </select>
-        </label>}
+        {forum && (
+          <button type="button" class="btn sm identity-btn" id="identity-trigger" data-open="identity">
+            <span id="identity-label">Claim a username</span>
+          </button>
+        )}
       </div>
     </header>
     <main>
@@ -59,12 +52,12 @@ const resources = [
     <footer class="site-footer">
       <div class="container wide footer-inner">
         <a href="/"><strong>bndry.dev</strong></a>
-        <span>Prompts suggest. Boundaries hold. · 100% Free · MIT</span>
+        <span>Threads on runtime and systems boundaries. Free and open.</span>
         <a href="https://github.com/matt82198/bndry" rel="noopener">github.com/matt82198/bndry</a>
       </div>
     </footer>
     <script>
-      document.addEventListener('click', async (event) => {
+      document.addEventListener('click', async event => {
         const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-copy]');
         if (!button || !button.dataset.copy || button.dataset.copied) return;
         const text = button.dataset.copy;

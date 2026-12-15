@@ -64,11 +64,10 @@ test('primary buttons use the approved opaque fills independently of body text',
 
 test('the built header pairs the shield with the current section on every route', () => {
   assert.match(read('dist/favicon.svg'), /M32 11L50 19V33/);
-  for (const page of ['', 'channels/', 'hub/', 'primitives/', 'studies/', 'pricing/']) {
+  for (const page of ['', 'channels/', 'guardrails/']) {
     const html = read('dist/' + page + 'index.html');
     const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0];
     assert.match(header, /class="brand-mark"[^>]*>\s*<img [^>]*src="\/favicon.svg"/);
-    assert.match(header, /class="brand-badge">free · open</);
     const current = [...header.matchAll(/aria-current="(\w+)"/g)];
     assert.deepEqual(current.map(m => m[1]), [!page || page === 'channels/' ? 'location' : 'page']);
   }
@@ -83,7 +82,7 @@ test('native fields and dialogs use the dark scheme and opaque surfaces', () => 
 });
 
 test('directory, room and preview share a dot grid and distinguish dashed risks', () => {
-  for (const selector of ['#live-diagrams .diagram-canvas-wrap', '.drawing .viewport', '#composer #composer-preview']) {
+  for (const selector of ['.drawing .viewport', '#composer #composer-preview']) {
     const { background } = declarations(selector);
     assert.match(background, /radial-gradient\(circle[\s\S]*18px 18px/);
     assert.match(background, /var\(--bg-code\)$/);

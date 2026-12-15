@@ -1,39 +1,37 @@
 export const TEMPLATES = {
-  'merge-train': {
-    channel: 'show-your-harness',
-    title: 'Multi-Agent Merge Train with Per-Item Outcome Reconciliation',
-    tag: 'RFC · MERGE',
-    summary: '6 parallel coding lanes push feature branches to a serialized merge queue verified by base-pinned receipts. Looking for failure modes on partial wave aborts or cross-repo ship collisions.',
+  'path-guard': {
+    tag: 'Boundary',
+    title: 'Where should the path check sit?',
+    summary: 'The agent names a file, a resolver finds the real target, and a policy decides. I am unsure what should happen when the resolver cannot finish, and whether anything can reach the file without passing it.',
     edges: [
-      '[Wave Scheduler] -> [6 Worker Lanes] : disjoint claims',
-      '[6 Worker Lanes] -> [Pre-Push Receipt] : ed25519 matrix',
-      '[Pre-Push Receipt] -> [Cross-Family Seat] : pinned SHA',
-      '[Cross-Family Seat] -> [Merge Queue] : approved',
-      '[6 Worker Lanes] --> [Merge Queue] : direct push risk'
+      '[Agent] -> [Path resolver] : raw path',
+      '[Path resolver] -> [Policy check] : real path',
+      '[Policy check] -> [Approval prompt] : ask',
+      '[Approval prompt] -> [File system] : approved',
+      '[Agent] --> [File system] : symlink'
     ].join('\n'),
   },
-  'mcp-sandbox': {
-    channel: 'arch-critique',
-    title: 'MCP Tool Sandbox behind Host Netns + Squid Egress Allowlist',
-    tag: 'SECURITY RFC',
-    summary: 'Untrusted agent containers call MCP tools through a strict egress allowlist and short-lived capability token. Where can DNS rebinding or direct-IP calls slip past?',
+  'egress-proxy': {
+    tag: 'Architecture',
+    title: 'Tool sandbox behind an egress allowlist',
+    summary: 'Untrusted containers call tools through a router and a proxy. Where can DNS rebinding or a direct call to a private address slip past the allowlist?',
     edges: [
-      '[Agent Container] -> [MCP Router] : tool JSON',
-      '[MCP Router] -> [Squid Proxy] : host allowlist',
-      '[Squid Proxy] -> [Private Gateway] : cap token',
-      '[Agent Container] --> [169.254.169.254] : IMDS bypass?'
+      '[Agent container] -> [Tool router] : tool call',
+      '[Tool router] -> [Egress proxy] : allowlist',
+      '[Egress proxy] -> [Private gateway] : short token',
+      '[Agent container] --> [Metadata address] : direct'
     ].join('\n'),
   },
-  'rag-gate': {
-    channel: 'hook-bypasses',
-    title: 'RAG Retriever + Prompt-Injection Quarantine Boundary',
-    tag: 'INJECTION CRITIQUE',
-    summary: 'Separating untrusted retrieved documents from tool-calling privileges so indirect prompt injection in markdown chunks cannot trigger Bash or Edit calls.',
+  'lease-worker': {
+    tag: 'Failure Mode',
+    title: 'A job runs twice after a worker restart',
+    summary: 'The broker redelivers after a lease expires while the worker has already committed. Which edge should carry the idempotency key?',
     edges: [
-      '[User Query] -> [Vector Store] : top-k fetch',
-      '[Vector Store] -> [Quarantine LLM] : untrusted text',
-      '[Quarantine LLM] -> [tool.check Guard] : structured plan',
-      '[tool.check Guard] -> [Execution Sandbox] : ask-by-default'
+      '[Producer] -> [Job queue] : publish',
+      '[Job queue] -> [Worker] : lease 30 s',
+      '[Worker] -> [Database] : commit',
+      '[Worker] -> [Job queue] : ack',
+      '[Worker] -> [Dead letter] : after 3 tries'
     ].join('\n'),
   },
 };
@@ -54,7 +52,7 @@ export function parseGraph(source) {
   for (const [i, line] of source.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     const match = line.trim().match(/^\[([^\]]+)\]\s*(-->|->)\s*\[([^\]]+)\](?:\s*:\s*(.*))?$/);
-    const error = message => { throw new Error('Line ' + (i + 1) + ' — ' + message); };
+    const error = message => { throw new Error('Line ' + (i + 1) + ' \u2014 ' + message); };
     if (!match) error('Use [A] -> [B] : label');
     const [, a, arrow, b, label = ''] = match.map(part => part?.trim());
     if (!a || !b || a === b) error('Enter two distinct node names.');
@@ -70,4 +68,3 @@ export function parseGraph(source) {
   if (!edges.length) throw new Error('Add at least one connection.');
   return { nodes: [...nodes.values()], edges };
 }
-
