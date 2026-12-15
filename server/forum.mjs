@@ -21,8 +21,10 @@ class HttpError extends Error {
 }
 
 // Seed names belong to people who never registered. Nobody may claim them, or they could read the private room.
+// The official packages are attributed to their author handle, so that handle belongs to bndry and no visitor may claim it.
 const reserved = new Set(seed.channels.flatMap(c => c.members)
-  .concat(seed.threads.flatMap(t => [t.author, ...t.replies.map(r => r.author)])));
+  .concat(seed.threads.flatMap(t => [t.author, ...t.replies.map(r => r.author)]))
+  .concat(officialPackages.map(p => p.author)));
 
 function pepperFor(database) {
   if (database === ':memory:') return randomBytes(32);

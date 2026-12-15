@@ -114,6 +114,14 @@ test('a username, email or phone that belongs to someone else is refused, and so
   assert.equal((await api.post('/api/users', sam)).status, 201, 'refusals created nothing');
 });
 
+test('the official author handle @bndry cannot be claimed by a visitor', async t => {
+  const api = await start(t);
+  const { status, body } = await api.post('/api/users', { username: '@bndry', email: 'attacker@example.com', phone: '3125550188' });
+  assert.equal(status, 409, JSON.stringify(body));
+  assert.match(body.error, /already claimed/);
+  assert.equal((await api.post('/api/users', sam)).status, 201, 'the refused claim created nothing');
+});
+
 test('registration needs exactly a username, an email and a phone, and has no password', async t => {
   const api = await start(t);
   const bad = [
