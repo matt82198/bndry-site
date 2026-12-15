@@ -44,9 +44,9 @@ function configJSON({ managedOnly, failBlock, includePlugins, neverAuto, narrowA
 
   if (includePlugins) {
     cfg.enabledPlugins = {
-      'permissions@hook-guidance': true,
-      'hook-guidance@hook-guidance': true,
-      'maps@hook-guidance': true
+      'permissions@bndry': true,
+      'hook-guidance@bndry': true,
+      'maps@bndry': true
     };
   }
 

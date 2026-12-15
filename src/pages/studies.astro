@@ -154,7 +154,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <article class="section panel study-article" id="merkle-absence-proofs">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
       <span class="pill cyan">Study 02 · Flagship</span>
-      <span class="meta">merkle_btree.py (claude-scripts #613/#618/#620)</span>
+      <span class="meta">mbt:v2 reference spec (src/scripts/proof-example.js)</span>
       <span class="meta">tools/event_store/store.py</span>
       <a href="/channels?thread=merkle-absence-witness" class="meta" style="margin-left: auto;">
         Discuss in #crypto-receipts →
@@ -202,7 +202,7 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
       <li>Both neighbor witnesses verify cleanly against the exact committed <code>root</code> and parameter tuple <code>(fanout, min_size, max_size)</code>.</li>
       <li>Strict key ordering holds: <code>predecessor.key &lt; target_key &lt; successor.key</code> (or boundary proof at tree min/max).</li>
       <li><code>_are_adjacent</code> proves zero leaf positions exist between predecessor and successor paths across internal nodes.</li>
-      <li><strong>Real bug caught in PR #618 / #620 review:</strong> Proof parameters exceeding 8-byte unsigned integers previously raised <code>OverflowError</code> instead of returning <code>False</code>. Strict bounds validation now fails closed with <code>False</code>, proven by empty-absence and max-u64 regression tests (<code>35+</code> tests including 100k keys &amp; byte-damage).</li>
+      <li><strong>Real bug caught in review:</strong> Proof parameters exceeding 8-byte unsigned integers previously raised <code>OverflowError</code> instead of returning <code>False</code>. Strict bounds validation now fails closed with <code>False</code>, proven by empty-absence and max-u64 regression tests (<code>35+</code> tests including 100k keys &amp; byte-damage).</li>
     </ul>
 
     <h3>4. Paired With Cross-Day Event-Store Chains &amp; CAS</h3>
@@ -298,7 +298,7 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
   <article class="section panel study-article" id="ask-by-default-inversion">
     <div class="badge-row" style="margin-bottom: 0.6rem;">
       <span class="pill amber">Study 04 · Post-Mortem</span>
-      <span class="meta">matt82198/hook-guidance#8</span>
+      <span class="meta">matt82198/bndry#8</span>
       <span class="meta">plugins/permissions/hooks/register.js</span>
       <a href="/channels?thread=shell-bypass-inversion" class="meta" style="margin-left: auto;">
         Discuss in #hook-bypasses →
@@ -306,7 +306,7 @@ frame(p_0..p_{k-1}) = u64be(k) + sum_i(u64be(len(p_i)) + p_i)`}</code></pre>
     </div>
     <h2>Why the hook asks by default</h2>
     <p class="study-intro">
-      Four rounds of cross-family adversarial review on <code>@bndry/permissions</code> proved a general rule of
+      Four rounds of cross-family adversarial review on <code>permissions@bndry</code> proved a general rule of
       agent safety engineering: every attempt to prove a shell command is "safe" from its surface text leaks another
       bypass. Inverting to ask-by-default closed the entire class in 224 lines.
     </p>

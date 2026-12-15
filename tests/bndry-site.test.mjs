@@ -10,12 +10,12 @@ const GLOBAL_CSS_PATH = path.join(ROOT, 'src', 'styles', 'global.css');
 const DIST_DIR = path.join(ROOT, 'dist');
 
 const EXPECTED_PACKAGES = [
-  '@bndry/permissions',
-  '@bndry/steering',
-  '@bndry/maps',
-  '@bndry/receipts',
-  '@bndry/merkle-btree',
-  '@bndry/code-review',
+  '@matt82198/bndry-permissions',
+  '@matt82198/bndry-hook-guidance',
+  '@matt82198/bndry-maps',
+  '@matt82198/bndry-review-workflow',
+  '@matt82198/aesop: verify-receipt',
+  '@matt82198/aesop: event-store and G13',
 ];
 
 const EXPECTED_ROUTES = [
@@ -81,8 +81,10 @@ describe('bndry.dev registry catalog.json contract', () => {
       assert.equal(pkg.zeroDeps, true, `${pkg.name} must enforce zeroDeps === true`);
       assert.ok(Array.isArray(pkg.networkHosts), `${pkg.name}.networkHosts must be array`);
       assert.equal(pkg.networkHosts.length, 0, `${pkg.name}.networkHosts must be empty (air-gapped)`);
-      assert.equal(typeof pkg.testsPassing, 'number', `${pkg.name}.testsPassing must be number`);
-      assert.ok(pkg.testsPassing > 0, `${pkg.name}.testsPassing must be > 0`);
+      if (pkg.testsPassing !== null) {
+        assert.equal(typeof pkg.testsPassing, 'number', `${pkg.name}.testsPassing must be a measured number or null`);
+        assert.ok(pkg.testsPassing > 0, `${pkg.name}.testsPassing must be > 0`);
+      }
       if (pkg.isRuntimeHook) {
         assert.equal(typeof pkg.latencyMs, 'number', `${pkg.name}.latencyMs must be numeric`);
         assert.ok(
@@ -746,5 +748,33 @@ describe('channels-first forum polish, accessibility, contrast, and E2E flows', 
     assert.equal(finalPrivQ.replies.length, 2);
     assert.equal(finalPrivQ.replies[1].author, '@mira');
     assert.ok(finalReload.threads.some(t => t.id === miraQ.id), 'Invited member question must survive reload');
+  });
+});
+
+describe('bndry.dev registry tells the truth about what can be installed', () => {
+  const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
+  const PUBLIC_INSTALL = /matt82198\/bndry\b|@matt82198\/aesop\b/;
+  const PRIVATE_OR_UNOWNED = ['claude-scripts', 'aesop-code-review', 'PolyForm-Noncommercial', '@bndry/', 'matt82198/hook-guidance#'];
+
+  it('lists only MIT packages whose install commands point at public sources', () => {
+    assert.equal(catalog.marketplace, 'matt82198/bndry');
+    for (const pkg of catalog.packages) {
+      assert.equal(pkg.license, 'MIT', `${pkg.name} license`);
+      assert.match(pkg.installCommand, PUBLIC_INSTALL, `${pkg.name} install command`);
+      for (const needle of PRIVATE_OR_UNOWNED) {
+        for (const field of ['name', 'legacyAlias', 'summary', 'installCommand', 'testCommand', 'citation']) {
+          assert.ok(!pkg[field].includes(needle), `${pkg.name}.${field} mentions ${needle}`);
+        }
+      }
+    }
+  });
+
+  it('keeps private repositories and unowned names out of every built page', () => {
+    for (const { route, file } of EXPECTED_ROUTES) {
+      const html = readDistHtml(file);
+      for (const needle of PRIVATE_OR_UNOWNED) {
+        assert.ok(!html.includes(needle), `${route} still mentions ${needle}`);
+      }
+    }
   });
 });

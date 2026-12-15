@@ -13,7 +13,7 @@ const packages = catalog.packages;
 >
   <section>
     <h1>Guardrail registry</h1>
-    <p class="lead">Install and test the tools discussed in <a href="/channels?thread=shell-bypass-inversion">#hook-bypasses</a> and <a href="/channels?thread=merkle-absence-witness">#crypto-receipts</a>. Each package runs without external runtime dependencies or network access.</p>
+    <p class="lead">Install and test the tools discussed in <a href="/channels?thread=shell-bypass-inversion">#hook-bypasses</a> and <a href="/channels?thread=merkle-absence-witness">#crypto-receipts</a>. Each package runs without external runtime dependencies or network access. The four Claude Code plugins install from the <code>{catalog.marketplace}</code> marketplace and are not on npm yet. The Plane 3 tools ship inside <code>@matt82198/aesop</code>, which is.</p>
 
     <div class="panel hub-controls">
       <div class="hub-search-wrap">
@@ -193,7 +193,7 @@ const packages = catalog.packages;
           <pre><code>{`// Every submitted guardrail PR includes a reproducible
 // tool-call payload that fails before the rule and asks after:
 {
-  "plugin": "@bndry/<your-rule-pack>",
+  "plugin": "<your-rule-pack>@bndry",
   "reproducer": {
     "tool": "PowerShell",
     "args": { "command": "Clear-Content .env.production" }

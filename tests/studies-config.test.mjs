@@ -191,7 +191,7 @@ test('a loaded preset can be edited and shared as a new example without changing
   checkbox.checked = true;
   checkbox.dispatchEvent(new Event('change'));
   const json = byId('cfg-output').textContent;
-  assert.equal(JSON.parse(json).enabledPlugins['maps@hook-guidance'], true);
+  assert.equal(JSON.parse(json).enabledPlugins['maps@bndry'], true);
   assert.equal(byId('cfg-copy-btn').getAttribute('data-copy'), json);
   assert.deepEqual(preview(), { ...author, kind: 'preset', target: 'managed-settings',
     payload: { ...payload, includePlugins: true } });
