@@ -5,9 +5,12 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseGraph } from '../src/scripts/composer.js';
 import { normalizeEmail, normalizePhone, normalizeUsername, validateRegistration } from '../src/scripts/identity.js';
-import { REACTIONS, THREAD_TAGS, VERDICTS } from '../src/scripts/rules.js';
+import { REACTIONS, THREAD_TAGS, VERDICTS, validateFeedback, validateRegistrySubmission } from '../src/scripts/rules.js';
 
 const seed = JSON.parse(readFileSync(new URL('../src/data/threads.json', import.meta.url), 'utf8'));
+const catalog = JSON.parse(readFileSync(new URL('../src/data/catalog.json', import.meta.url), 'utf8'));
+const officialPackages = catalog.packages.map(p => ({ ...p, source: 'official', author: '@bndry' }));
+const officialNames = new Set(officialPackages.flatMap(p => [p.name.toLowerCase(), p.id.toLowerCase()]));
 const maxBytes = 32 * 1024;
 
 class HttpError extends Error {
@@ -18,8 +21,10 @@ class HttpError extends Error {
 }
 
 // Seed names belong to people who never registered. Nobody may claim them, or they could read the private room.
+// The official packages are attributed to their author handle, so that handle belongs to bndry and no visitor may claim it.
 const reserved = new Set(seed.channels.flatMap(c => c.members)
-  .concat(seed.threads.flatMap(t => [t.author, ...t.replies.map(r => r.author)])));
+  .concat(seed.threads.flatMap(t => [t.author, ...t.replies.map(r => r.author)]))
+  .concat(officialPackages.map(p => p.author)));
 
 function pepperFor(database) {
   if (database === ':memory:') return randomBytes(32);
@@ -59,8 +64,20 @@ function open(database) {
       CREATE TABLE IF NOT EXISTS reactions (
         reply_id TEXT NOT NULL, username TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (reply_id, username, key)
       );
+      CREATE TABLE IF NOT EXISTS registry_packages (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, role TEXT NOT NULL, version TEXT NOT NULL,
+        license TEXT NOT NULL, summary TEXT NOT NULL, install_command TEXT NOT NULL, npm_command TEXT,
+        repo_url TEXT NOT NULL, hooks TEXT NOT NULL, zero_deps INTEGER NOT NULL, author TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS feedback (
+        id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, title TEXT NOT NULL,
+        body TEXT NOT NULL, author TEXT NOT NULL, created_at TEXT NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS thread_channel ON threads(channel_id, created_at);
       CREATE INDEX IF NOT EXISTS reply_thread ON replies(thread_id, created_at);
+      CREATE INDEX IF NOT EXISTS registry_created ON registry_packages(created_at);
+      CREATE INDEX IF NOT EXISTS feedback_created ON feedback(created_at);
     `);
     const addChannel = db.prepare('INSERT OR IGNORE INTO channels (id, name, topic, visibility, created_at) VALUES (?, ?, ?, ?, ?)');
     const addMember = db.prepare('INSERT OR IGNORE INTO members (channel_id, username) VALUES (?, ?)');
@@ -103,6 +120,11 @@ function open(database) {
       addReaction: db.prepare('INSERT INTO reactions (reply_id, username, key) VALUES (?, ?, ?)'),
       removeReaction: db.prepare('DELETE FROM reactions WHERE reply_id = ? AND username = ? AND key = ?'),
       countReaction: db.prepare('SELECT key, COUNT(*) AS n FROM reactions WHERE reply_id = ? GROUP BY key'),
+      registryList: db.prepare('SELECT * FROM registry_packages ORDER BY created_at DESC, rowid DESC'),
+      registryByName: db.prepare('SELECT id FROM registry_packages WHERE lower(name) = lower(?)'),
+      addRegistry: db.prepare('INSERT INTO registry_packages (id, name, role, version, license, summary, install_command, npm_command, repo_url, hooks, zero_deps, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+      feedbackList: db.prepare('SELECT * FROM feedback ORDER BY created_at DESC, rowid DESC'),
+      addFeedback: db.prepare('INSERT INTO feedback (id, kind, target, title, body, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
       close: () => db.close(),
     };
   } catch (error) {
@@ -329,6 +351,90 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     return { pressed: !had, ...counts(s, reply, user.username, rows) };
   }
 
+  function shapeRegistryRow(row) {
+    return {
+      id: row.id,
+      name: row.name,
+      role: row.role,
+      version: row.version,
+      license: row.license,
+      summary: row.summary,
+      installCommand: row.install_command,
+      npmCommand: row.npm_command || null,
+      repoUrl: row.repo_url,
+      hooks: JSON.parse(row.hooks),
+      zeroDeps: Boolean(row.zero_deps),
+      source: 'community',
+      author: row.author,
+      createdAt: row.created_at,
+    };
+  }
+
+  function shapeFeedbackRow(row) {
+    return {
+      id: row.id,
+      kind: row.kind,
+      target: row.target,
+      title: row.title,
+      body: row.body,
+      author: row.author,
+      createdAt: row.created_at,
+    };
+  }
+
+  function registrySnapshot(s) {
+    return {
+      packages: [...officialPackages, ...s.registryList.all().map(shapeRegistryRow)],
+      feedback: s.feedbackList.all().map(shapeFeedbackRow),
+    };
+  }
+
+  function submitRegistryPackage(s, user, input) {
+    let fields;
+    try { fields = validateRegistrySubmission(input); }
+    catch (error) { throw new HttpError(400, error.message); }
+    if (officialNames.has(fields.name) || s.registryByName.get(fields.name)) {
+      throw new HttpError(409, 'That package name is already in the registry.');
+    }
+    const row = {
+      id: 'pkg-' + randomUUID(),
+      name: fields.name,
+      role: fields.role,
+      version: fields.version,
+      license: fields.license,
+      summary: fields.summary,
+      install_command: fields.installCommand,
+      npm_command: fields.npmCommand,
+      repo_url: fields.repoUrl,
+      hooks: JSON.stringify(fields.hooks),
+      zero_deps: fields.zeroDeps ? 1 : 0,
+      author: user.username,
+      created_at: new Date().toISOString(),
+    };
+    s.addRegistry.run(
+      row.id, row.name, row.role, row.version, row.license, row.summary,
+      row.install_command, row.npm_command, row.repo_url, row.hooks, row.zero_deps, row.author, row.created_at,
+    );
+    return shapeRegistryRow(row);
+  }
+
+  function submitFeedback(s, user, input) {
+    let fields;
+    try { fields = validateFeedback(input); }
+    catch (error) { throw new HttpError(400, error.message); }
+    const row = {
+      id: 'fb-' + randomUUID(),
+      kind: fields.kind,
+      target: fields.target,
+      title: fields.title,
+      body: fields.body,
+      author: user.username,
+      created_at: new Date().toISOString(),
+    };
+    s.addFeedback.run(row.id, row.kind, row.target, row.title, row.body, row.author, row.created_at);
+    return shapeFeedbackRow(row);
+  }
+
   async function handle(req, res) {
     function send(status, data) {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
@@ -337,18 +443,21 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     }
     const path = new URL(req.url, 'http://localhost').pathname;
     const routes = {
-      '/api/forum': 'GET', '/api/users': 'POST', '/api/channels': 'POST', '/api/channels/invite': 'POST',
-      '/api/threads': 'POST', '/api/replies': 'POST', '/api/reactions': 'POST',
+      '/api/forum': ['GET'], '/api/users': ['POST'], '/api/channels': ['POST'], '/api/channels/invite': ['POST'],
+      '/api/threads': ['POST'], '/api/replies': ['POST'], '/api/reactions': ['POST'],
+      '/api/registry': ['GET', 'POST'], '/api/feedback': ['GET', 'POST'],
     };
     if (!Object.hasOwn(routes, path)) return send(404, { error: 'Not found.' });
     if (!sameOrigin(req, trustProxy)) return send(403, { error: 'Use the same origin.' });
-    if (req.method !== routes[path]) {
-      res.setHeader('Allow', routes[path]);
-      return send(405, { error: 'Use ' + routes[path] + '.' });
+    if (!routes[path].includes(req.method)) {
+      res.setHeader('Allow', routes[path].join(', '));
+      return send(405, { error: 'Use ' + routes[path].join(' or ') + '.' });
     }
     try {
       if (req.method === 'GET') {
         const s = storage();
+        if (path === '/api/registry') return send(200, registrySnapshot(s));
+        if (path === '/api/feedback') return send(200, { items: s.feedbackList.all().map(shapeFeedbackRow) });
         const id = req.headers['x-bndry-user-id'];
         const user = typeof id === 'string' && id ? s.userById.get(id) : undefined;
         return send(200, snapshot(s, user?.username));
@@ -394,6 +503,8 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
         else if (path === '/api/channels/invite') { data = invite(s, user, input); status = 200; }
         else if (path === '/api/threads') data = createThread(s, user, input);
         else if (path === '/api/replies') data = createReply(s, user, input);
+        else if (path === '/api/registry') data = submitRegistryPackage(s, user, input);
+        else if (path === '/api/feedback') data = submitFeedback(s, user, input);
         else { data = react(s, user, input); status = 200; }
       }
       return send(status, data);

@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { FEEDBACK_TARGETS } from '../scripts/rules.js';
 
 interface Props {
   title: string;
@@ -10,7 +11,7 @@ interface Props {
 
 const {
   title,
-  description = 'Developer threads about trust boundaries: where a line sits, what crosses it, and how it fails.',
+  description = 'Developer threads about trust boundaries, plus the @bndry.dev/* package registry.',
   activePath,
   wide = false,
 } = Astro.props;
@@ -37,13 +38,14 @@ const forum = activePath === '/' || activePath === '/channels';
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
-          <a href="/guardrails" aria-current={activePath === '/guardrails' ? 'page' : undefined}>Guardrails</a>
+          <a href="/registry" aria-current={activePath === '/registry' ? 'page' : undefined}>Registry</a>
         </nav>
-        {forum && (
+        <div class="header-actions">
+          <button type="button" class="btn sm" id="feedback-trigger" data-open="feedback">Feature / Bug</button>
           <button type="button" class="btn sm identity-btn" id="identity-trigger" data-open="identity">
             <span id="identity-label">Claim a username</span>
           </button>
-        )}
+        </div>
       </div>
     </header>
     <main>
@@ -52,11 +54,52 @@ const forum = activePath === '/' || activePath === '/channels';
     <footer class="site-footer">
       <div class="container wide footer-inner">
         <a href="/"><strong>bndry.dev</strong></a>
-        <span>Threads on runtime and systems boundaries. Free and open.</span>
+        <span>Threads on runtime boundaries and the @bndry.dev/* package registry.</span>
+        <button type="button" class="footer-link" data-open="feedback">Request feature / Submit bug</button>
         <a href="https://github.com/matt82198/bndry" rel="noopener">github.com/matt82198/bndry</a>
       </div>
     </footer>
+
+    <dialog id="identity" aria-labelledby="identity-title">
+      <form>
+        <h2 id="identity-title">Claim your @username</h2>
+        <p>No password and no sign-in step. Only your @username is shown. Your email and phone number stay hidden, are kept only as one-way hashes, and act as your unique ID: enter the same three values on another browser to get your account back.</p>
+        <label>Username<input name="username" placeholder="@river" maxlength="33" required autofocus autocomplete="username" /></label>
+        <label>Email (hidden)<input name="email" type="email" maxlength="254" required autocomplete="email" /></label>
+        <label>Phone number (hidden)<input name="phone" type="tel" maxlength="25" required autocomplete="tel" /></label>
+        <output role="alert"></output>
+        <div class="actions">
+          <button type="button" class="btn" data-signout hidden>Forget me on this browser</button>
+          <button type="button" class="btn" data-cancel>Cancel</button>
+          <button type="submit" class="btn primary">Save username</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="feedback" aria-labelledby="feedback-title">
+      <form>
+        <h2 id="feedback-title">Feature request or bug report</h2>
+        <p>Submitted items appear on the Registry feedback list under your public @username.</p>
+        <label>Type<select name="kind">
+          <option value="feature">Feature request</option>
+          <option value="bug">Bug report</option>
+        </select></label>
+        <label>Area<select name="target">
+          {FEEDBACK_TARGETS.map(target => <option value={target}>{target}</option>)}
+        </select></label>
+        <label>Title<input name="title" maxlength="160" required autofocus placeholder="Short summary of the feature or bug" /></label>
+        <label>Details<textarea name="body" rows="5" maxlength="4000" required placeholder="What should happen, or how to reproduce the bug?"></textarea></label>
+        <output role="alert"></output>
+        <div class="actions">
+          <button type="button" class="btn" data-cancel>Cancel</button>
+          <button type="submit" class="btn primary">Submit</button>
+        </div>
+      </form>
+    </dialog>
+
     <script>
+      import '../scripts/account.js';
+
       document.addEventListener('click', async event => {
         const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-copy]');
         if (!button || !button.dataset.copy || button.dataset.copied) return;
