@@ -11,9 +11,21 @@ let allPackages = catalog.packages.map(p => ({ ...p, source: 'official', author:
 let allFeedback = [];
 const state = { query: '', role: '', source: '', feedbackKind: '' };
 
+const SOURCE_LABELS = {
+  official: 'Official',
+  community: 'Community',
+  unknown: 'Unknown',
+};
+
+function normalizeSource(value) {
+  if (value === 'official') return 'official';
+  if (value === 'community') return 'community';
+  return 'unknown';
+}
+
 function packageCard(pkg) {
-  const source = pkg.source === 'community' ? 'community' : 'official';
-  const sourceLabel = source === 'community' ? 'Community' : 'Official';
+  const source = normalizeSource(pkg.source);
+  const sourceLabel = SOURCE_LABELS[source];
   const hooks = (pkg.hooks ?? []).map(h => `<span class="hook-chip">${esc(h)}</span>`).join('');
   const zeroChip = pkg.zeroDeps ? '<span class="hook-chip">zero-deps</span>' : '';
   const testsChip = Number.isInteger(pkg.testsPassing)
@@ -149,7 +161,10 @@ window.addEventListener('bndry:feedback', event => {
 async function hydrate() {
   try {
     const data = await api('/api/registry');
-    if (Array.isArray(data.packages) && data.packages.length) allPackages = data.packages;
+    if (Array.isArray(data.packages)) {
+      const valid = data.packages.filter(p => p && typeof p === 'object');
+      if (valid.length) allPackages = valid;
+    }
     if (Array.isArray(data.feedback)) allFeedback = data.feedback;
   } catch {
     setSiteStatus('Showing the official catalog offline. Live submissions are temporarily unavailable.');

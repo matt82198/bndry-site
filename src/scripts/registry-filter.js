@@ -4,7 +4,7 @@ export function filterPackages(packages, { query = '', role = '', source = '' } 
   const terms = String(query ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   return packages.filter(pkg => {
     if (role && pkg.role !== role) return false;
-    if (source && (pkg.source ?? 'official') !== source) return false;
+    if (source && pkg.source !== source) return false;
     if (!terms.length) return true;
     const haystack = [
       pkg.name,
