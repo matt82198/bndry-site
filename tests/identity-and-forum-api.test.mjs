@@ -193,6 +193,9 @@ test('channels, threads, replies and reactions survive a restart, and private ro
   assert.equal((await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: '(415) 555-0100' })).status, 409, 'a parenthesized phone resolves to the existing member');
   assert.equal((await api.post('/api/channels/invite', { userId: robinId.id, channelId: 'release-prep', invitee: '@stranger' })).status, 404, 'an unclaimed handle cannot be added');
   assert.equal((await api.post('/api/channels/invite', { userId: samId.id, channelId: 'build-farm', invitee: '@robin' })).status, 400, 'public rooms need no invite');
+  // Failed writes count toward the per-address limit, so restart the server here to start a fresh window.
+  await api.stop();
+  api = await start(t, database);
 
   const reply = await api.post('/api/replies', { userId: samId.id, threadId: drawn.body.id, body: 'Pin the cache key.', pinNodeId: 'n2', verdict: 'BOUNDARY-FIX', code: 'key = hash(inputs)' });
   assert.equal(reply.status, 201);
@@ -264,4 +267,81 @@ test('an unwritable storage path answers 503 and creates nothing beside it', asy
   const api = await start(t, occupied);
   assert.equal((await api.post('/api/users', robin)).status, 503);
   assert.ok(!existsSync(join(occupied, '..', 'bndry-pepper.bin')));
+});
+
+function withTrustProxy(t, value) {
+  const had = Object.hasOwn(process.env, 'BNDRY_TRUST_PROXY');
+  const prev = process.env.BNDRY_TRUST_PROXY;
+  if (value === undefined) delete process.env.BNDRY_TRUST_PROXY;
+  else process.env.BNDRY_TRUST_PROXY = value;
+  t.after(() => {
+    if (had) process.env.BNDRY_TRUST_PROXY = prev;
+    else delete process.env.BNDRY_TRUST_PROXY;
+  });
+}
+
+test('failed account reclaim attempts count toward the per-address rate limit', async t => {
+  const api = await start(t, scratch(t));
+  await api.join(robin);
+  let last;
+  for (let i = 0; i < 25; i++) {
+    last = await api.post('/api/users', { ...robin, phone: '+44 20 7946 ' + String(1000 + i) });
+    if (last.status === 429) break;
+  }
+  assert.equal(last.status, 429);
+  assert.equal((await api.post('/api/users', robin)).status, 429);
+});
+
+test('failed channel invite lookups count toward the per-address rate limit', async t => {
+  const api = await start(t, scratch(t));
+  const me = await api.join(robin);
+  const room = await api.post('/api/channels', {
+    userId: me.id, name: 'Invite Limit', description: 'Private room', visibility: 'private',
+  });
+  assert.equal(room.status, 201);
+  let last;
+  for (let i = 0; i < 25; i++) {
+    last = await api.post('/api/channels/invite', {
+      userId: me.id, channelId: room.body.id, invitee: `missing-${i}@example.org`,
+    });
+    if (last.status === 429) break;
+  }
+  assert.equal(last.status, 429);
+});
+
+test('trusted proxy rate limits each Fly-Client-IP or first X-Forwarded-For client separately', async t => {
+  withTrustProxy(t, '1');
+  const api = await start(t, scratch(t));
+  const clientA = { 'Fly-Client-IP': '203.0.113.10' };
+  const clientB = { 'Fly-Client-IP': '198.51.100.20' };
+  const me = await api.post('/api/users', robin, clientA);
+  assert.equal(me.status, 201);
+  let lastA;
+  for (let i = 0; i < 21; i++) {
+    lastA = await api.post('/api/replies', { userId: me.body.id, threadId: 'double-delivery', body: 'a ' + i }, clientA);
+    if (lastA.status === 429) break;
+  }
+  assert.equal(lastA.status, 429);
+  assert.equal((await api.post('/api/replies', { userId: me.body.id, threadId: 'double-delivery', body: 'spoof xff' },
+    { ...clientA, 'X-Forwarded-For': '192.0.2.99' })).status, 429, 'Fly-Client-IP wins over X-Forwarded-For');
+  const other = await api.post('/api/users', sam, clientB);
+  assert.equal(other.status, 201, 'a different Fly-Client-IP has its own bucket');
+  assert.equal((await api.post('/api/replies', { userId: me.body.id, threadId: 'double-delivery', body: 'xff fallback blocked' },
+    { 'X-Forwarded-For': '203.0.113.10, 10.0.0.1' })).status, 429, 'the first X-Forwarded-For entry is the client');
+  assert.equal((await api.post('/api/replies', { userId: other.body.id, threadId: 'double-delivery', body: 'xff fallback ok' },
+    { 'X-Forwarded-For': '192.0.2.55, 203.0.113.10' })).status, 201, 'only the first X-Forwarded-For entry counts');
+});
+
+test('without trusted proxy, spoofed X-Forwarded-For or Fly-Client-IP does not grant a fresh bucket', async t => {
+  withTrustProxy(t, undefined);
+  const api = await start(t, scratch(t));
+  const me = await api.join(robin);
+  let last;
+  for (let i = 0; i < 21; i++) {
+    last = await api.post('/api/replies', { userId: me.id, threadId: 'double-delivery', body: 'note ' + i });
+    if (last.status === 429) break;
+  }
+  assert.equal(last.status, 429);
+  assert.equal((await api.post('/api/users', sam, { 'X-Forwarded-For': '198.51.100.77' })).status, 429);
+  assert.equal((await api.post('/api/users', sam, { 'Fly-Client-IP': '198.51.100.78' })).status, 429);
 });
