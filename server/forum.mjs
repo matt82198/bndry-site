@@ -120,6 +120,18 @@ function sameOrigin(req, trustProxy) {
   return !origin || origin === scheme + '://' + host;
 }
 
+// Behind a trusted proxy the socket address is the proxy's, so key on the client address it supplies.
+function clientAddress(req, trustProxy) {
+  if (trustProxy) {
+    const fly = typeof req.headers['fly-client-ip'] === 'string' ? req.headers['fly-client-ip'].trim() : '';
+    if (fly) return fly;
+    const forwarded = typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0].trim() : '';
+    if (forwarded) return forwarded;
+  }
+  return req.socket.remoteAddress;
+}
+
 function text(value, label, max) {
   if (typeof value !== 'string' || !value.trim() || value.length > max || value.includes('\0')) {
     throw new HttpError(400, 'Enter ' + label + ' (up to ' + max + ' characters).');
@@ -132,7 +144,10 @@ function optionalText(value, label, max) {
 }
 
 // Mount once on the same local HTTP server as the static site. Keep the DB out of dist and public.
-export function createForumHandler({ database = join(homedir(), '.bndry-forum.sqlite') } = {}) {
+// Most distinct addresses the write rate-limit tracker holds at once. Oldest-inserted entries go first.
+export const WRITE_KEY_CAP = 10000;
+
+export function createForumHandler({ database = join(homedir(), '.bndry-forum.sqlite'), maxWriteKeys = WRITE_KEY_CAP } = {}) {
   const trustProxy = process.env.BNDRY_TRUST_PROXY === '1';
   let store;
   let pepper;
@@ -352,7 +367,7 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
       catch { return send(400, { error: 'Invalid JSON.' }); }
       if (!input || typeof input !== 'object' || Array.isArray(input)) return send(400, { error: 'Send a JSON object.' });
 
-      const address = req.socket.remoteAddress;
+      const address = clientAddress(req, trustProxy);
       const now = Date.now();
       for (const [key, times] of writes) {
         if (times.at(-1) <= now - 60000) writes.delete(key);
@@ -362,6 +377,10 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
         res.setHeader('Retry-After', Math.ceil((recent[0] + 60000 - now) / 1000));
         return send(429, { error: 'Try again in a minute.' });
       }
+      // Count every write attempt before the handler runs, whatever the outcome.
+      // Expired keys are already gone from the loop above; at the cap, evict the oldest-inserted key.
+      if (!writes.has(address) && writes.size >= maxWriteKeys) writes.delete(writes.keys().next().value);
+      writes.set(address, [...recent, now]);
 
       const s = storage();
       let status = 201;
@@ -376,7 +395,6 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
         else if (path === '/api/replies') data = createReply(s, user, input);
         else { data = react(s, user, input); status = 200; }
       }
-      writes.set(address, [...recent, now]);
       return send(status, data);
     } catch (error) {
       if (error instanceof HttpError) return send(error.status, { error: error.message });
@@ -393,5 +411,6 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
   }
   handler.check = () => storage().health.get()?.ok === 1;
   handler.close = () => store?.close();
+  handler.writeKeyCount = () => writes.size;
   return handler;
 }
