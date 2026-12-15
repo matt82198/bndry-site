@@ -1,0 +1,947 @@
+{
+  "users": [
+    "@mira",
+    "@leo"
+  ],
+  "channels": [
+    {
+      "id": "debugging",
+      "name": "debugging",
+      "topic": "Reproductions, traces and bugs that disappear under a debugger.",
+      "visibility": "public",
+      "members": []
+    },
+    {
+      "id": "systems",
+      "name": "systems",
+      "topic": "Queues, storage and the tradeoffs in a design.",
+      "visibility": "public",
+      "members": []
+    },
+    {
+      "id": "first-questions",
+      "name": "first-questions",
+      "topic": "Starter questions about code, tools and working with a team.",
+      "visibility": "public",
+      "members": []
+    },
+    {
+      "id": "research",
+      "name": "research",
+      "topic": "R&D experiments, prototype results and measurement methods.",
+      "visibility": "public",
+      "members": []
+    },
+    {
+      "id": "algorithms",
+      "name": "algorithms",
+      "topic": "Proofs, complexity and counterexamples.",
+      "visibility": "public",
+      "members": []
+    },
+    {
+      "id": "render-lab",
+      "name": "render-lab",
+      "topic": "Frame captures and timing data from our editor prototype.",
+      "visibility": "private",
+      "members": [
+        "@mira",
+        "@jo"
+      ]
+    },
+    {
+      "id": "migration-team",
+      "name": "migration-team",
+      "topic": "Notes from the database rehearsal.",
+      "visibility": "private",
+      "members": [
+        "@leo",
+        "@nina"
+      ]
+    },
+    {
+      "id": "arch-critique",
+      "name": "arch-critique",
+      "topic": "Review system architectures, threat models and trade-offs.",
+      "visibility": "public",
+      "members": [],
+      "project": true
+    },
+    {
+      "id": "hook-bypasses",
+      "name": "hook-bypasses",
+      "topic": "Trace shell, symlink and allowlist failures in local hooks.",
+      "visibility": "public",
+      "members": [],
+      "project": true
+    },
+    {
+      "id": "crypto-receipts",
+      "name": "crypto-receipts",
+      "topic": "Inspect receipt signatures, key isolation and Merkle proofs.",
+      "visibility": "public",
+      "members": [],
+      "project": true
+    },
+    {
+      "id": "context-diet",
+      "name": "context-diet",
+      "topic": "Compare prompt sizes, cache behavior and just-in-time tool descriptions.",
+      "visibility": "public",
+      "members": [],
+      "project": true
+    },
+    {
+      "id": "show-your-harness",
+      "name": "show-your-harness",
+      "topic": "Review scheduling, worktrees and sandbox boundaries.",
+      "visibility": "public",
+      "members": [],
+      "project": true
+    }
+  ],
+  "threads": [
+    {
+      "id": "double-delivery",
+      "channel": "debugging",
+      "kind": "Unsolved",
+      "title": "Why does one job run twice after a worker restarts?",
+      "summary": "Our queue redelivers a job about once in 4,000 restarts. The database shows two commits with the same job ID, but the worker logged a successful acknowledgement. What should I trace to tell a late acknowledgement from a duplicate publish?",
+      "author": "@jo",
+      "time": "12m ago",
+      "replies": [
+        {
+          "id": "double-delivery-0",
+          "author": "@nina",
+          "body": "Log the broker message ID alongside the job ID on each delivery. Two publishes can share a job ID. Do the two commits also share a message ID?",
+          "time": "8m ago",
+          "pinNodeId": "queue",
+          "pinLabel": "Job queue"
+        },
+        {
+          "id": "double-delivery-1",
+          "author": "@leo",
+          "body": "Record when the broker receives the acknowledgement. A worker can log a send and exit before the socket flushes.",
+          "time": "3m ago",
+          "pinNodeId": "worker",
+          "pinLabel": "Worker"
+        }
+      ],
+      "status": "Open",
+      "nodes": [
+        {
+          "id": "queue",
+          "label": "Job queue",
+          "icon": "stack",
+          "sub": "30 s lease"
+        },
+        {
+          "id": "worker",
+          "label": "Worker",
+          "icon": "terminal",
+          "sub": "restarts on deploy"
+        },
+        {
+          "id": "db",
+          "label": "Database",
+          "icon": "server",
+          "sub": "two commits"
+        }
+      ],
+      "edges": [
+        {
+          "to": "worker",
+          "from": "queue",
+          "label": "deliver"
+        },
+        {
+          "to": "db",
+          "from": "worker",
+          "label": "commit"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "channel": "debugging",
+      "kind": "Starter",
+      "title": "Why does my date test fail only in CI?",
+      "summary": "I parse 2026-05-04 and check the day of the month. On my laptop I get 4. In CI I get 3. Both run the same JavaScript build.",
+      "author": "@dev",
+      "time": "2h ago",
+      "replies": [
+        {
+          "id": "clock-0",
+          "author": "@mira",
+          "body": "A date-only ISO string parses at midnight UTC. getDate() then reads it in the local time zone. Try getUTCDate() if the input represents a UTC day.",
+          "time": "1h ago"
+        }
+      ],
+      "status": "Answered"
+    },
+    {
+      "id": "heap",
+      "channel": "debugging",
+      "kind": "Unsolved",
+      "title": "What still holds these buffers after a request ends?",
+      "summary": "The heap returns to its starting size after a collection. Resident memory grows by 8 MB per batch of uploads. What counters would separate allocator fragmentation from a leak?",
+      "author": "@ryan",
+      "time": "Yesterday",
+      "replies": [],
+      "status": "Open"
+    },
+    {
+      "id": "ordering",
+      "channel": "systems",
+      "kind": "Theory",
+      "title": "Can two offline editors agree on undo order?",
+      "summary": "Two people edit the same paragraph offline. Each undoes their last edit before syncing. Can we preserve both local histories without a central clock?",
+      "author": "@anj",
+      "time": "24m ago",
+      "replies": [
+        {
+          "id": "ordering-0",
+          "author": "@li",
+          "body": "Do you need a total order or just convergence? If undo names the original operation, unrelated edits can commute.",
+          "time": "9m ago"
+        }
+      ],
+      "status": "Open"
+    },
+    {
+      "id": "etag",
+      "channel": "systems",
+      "kind": "Starter",
+      "title": "How do I stop a stale tab overwriting edits?",
+      "summary": "We save plain text with PUT. If I open a second tab, the first tab can still save an older copy.",
+      "author": "@kim",
+      "time": "Yesterday",
+      "replies": [
+        {
+          "id": "etag-0",
+          "author": "@min",
+          "body": "Return a strong ETag with the document. On save send it in If-Match and check it atomically with the update. Handle a 412 by showing both versions.",
+          "time": "Yesterday"
+        }
+      ],
+      "status": "Answered"
+    },
+    {
+      "id": "staged",
+      "channel": "first-questions",
+      "kind": "Starter",
+      "title": "Why is one file both staged and unstaged?",
+      "summary": "I ran git add before formatting. Now git status lists the file twice. What actually goes into the commit?",
+      "author": "@ada",
+      "time": "38m ago",
+      "replies": [
+        {
+          "id": "staged-0",
+          "author": "@jo",
+          "body": "git add copied the file as it was before formatting. Run git diff --staged to see what will be committed and git diff to see the later edits. Stage it again to include both.",
+          "time": "30m ago"
+        }
+      ],
+      "status": "Answered"
+    },
+    {
+      "id": "test-boundary",
+      "channel": "first-questions",
+      "kind": "Starter",
+      "title": "Where should my first test go in a project with no tests?",
+      "summary": "I need to change how a parser handles empty rows. Should I start at the command line or call the parser directly?",
+      "author": "@jade",
+      "time": "1h ago",
+      "replies": [],
+      "status": "Open"
+    },
+    {
+      "id": "sampling",
+      "channel": "research",
+      "kind": "R&D",
+      "title": "Is a 6% speedup real on a shared runner?",
+      "summary": "The new parser wins on the median of 30 runs. The old parser still wins most mornings. How would you control for other jobs on the machine?",
+      "author": "@mina",
+      "time": "1h ago",
+      "replies": [
+        {
+          "id": "sampling-0",
+          "author": "@leo",
+          "body": "Run both builds in each job and randomize which goes first. Plot paired differences against run order to see whether warm caches explain the change.",
+          "time": "52m ago"
+        }
+      ],
+      "status": "Open"
+    },
+    {
+      "id": "corpus",
+      "channel": "research",
+      "kind": "R&D",
+      "title": "How can I benchmark search without click logs?",
+      "summary": "We have a prototype index of 900 pages and two rankers. I need a small evaluation set that people can label in an afternoon.",
+      "author": "@luz",
+      "time": "3h ago",
+      "replies": [],
+      "status": "Open"
+    },
+    {
+      "id": "lru",
+      "channel": "algorithms",
+      "kind": "Theory",
+      "title": "Can a larger LRU cache ever cause more misses?",
+      "summary": "For the same sequence of reads, I see fewer hits with 64 entries than with 32. Both start empty. Is that possible with strict LRU?",
+      "author": "@sam",
+      "time": "2h ago",
+      "replies": [
+        {
+          "id": "lru-0",
+          "author": "@nadia",
+          "body": "After each read the smaller cache contains the 32 most recently used distinct keys. All of them also appear in the first 64. Check whether your implementation expires keys or samples eviction candidates.",
+          "time": "1h ago"
+        }
+      ],
+      "status": "Answered"
+    },
+    {
+      "id": "graph",
+      "channel": "algorithms",
+      "kind": "Theory",
+      "title": "How do I count shortest paths with zero-cost edges?",
+      "summary": "I can count paths while relaxing positive edges, but ties at zero cost break my ordering. The graph is acyclic.",
+      "author": "@ef",
+      "time": "Yesterday",
+      "replies": [],
+      "status": "Open"
+    },
+    {
+      "id": "frames",
+      "channel": "render-lab",
+      "kind": "R&D",
+      "title": "Where do the missing frames go during a resize?",
+      "summary": "The timeline shows 4 ms of layout and 3 ms of paint, yet every third frame misses the deadline. Which compositor events should we capture next?",
+      "author": "@jo",
+      "time": "46m ago",
+      "replies": [],
+      "status": "Open"
+    },
+    {
+      "id": "cutover",
+      "channel": "migration-team",
+      "kind": "Unsolved",
+      "title": "Why does the copy slow down at the last shard?",
+      "summary": "Every shard has the same number of rows. Only the last shard takes longer than a minute to copy. What else should we measure?",
+      "author": "@nina",
+      "time": "1h ago",
+      "replies": [],
+      "status": "Open"
+    },
+    {
+      "id": "ed25519-same-user-key",
+      "channel": "arch-critique",
+      "title": "Can the same user sign and verify a test run?",
+      "author": "@devon_kern",
+      "time": "14m ago",
+      "summary": "A detached worktree signs test receipts before each push. Can an agent running as the same OS user still forge a passing result?",
+      "nodes": [
+        {
+          "id": "worktree",
+          "label": "Agent Worktree",
+          "sub": "untrusted lane code",
+          "icon": "branch",
+          "tone": "cyan"
+        },
+        {
+          "id": "guard",
+          "label": "tool.check Guard",
+          "sub": "realpath + ask",
+          "icon": "shield",
+          "tone": "amber"
+        },
+        {
+          "id": "emitter",
+          "label": "emit_receipt.py",
+          "sub": "detached worktree",
+          "icon": "file",
+          "tone": "cyan"
+        },
+        {
+          "id": "home-key",
+          "label": "$HOME Signing Key",
+          "sub": "same-user PEM file",
+          "icon": "key",
+          "tone": "crimson"
+        },
+        {
+          "id": "ci-verify",
+          "label": "CI Base Verifier",
+          "sub": "base SHA keyring",
+          "icon": "check",
+          "tone": "emerald"
+        }
+      ],
+      "edges": [
+        {
+          "from": "worktree",
+          "to": "guard",
+          "label": "tool call",
+          "dashed": false
+        },
+        {
+          "from": "guard",
+          "to": "emitter",
+          "label": "git push",
+          "dashed": false
+        },
+        {
+          "from": "home-key",
+          "to": "emitter",
+          "label": "Ed25519 signature",
+          "dashed": false
+        },
+        {
+          "from": "worktree",
+          "to": "home-key",
+          "label": "WRITE_DAC risk",
+          "dashed": true
+        },
+        {
+          "from": "emitter",
+          "to": "ci-verify",
+          "label": "{receipt, sig}",
+          "dashed": false
+        }
+      ],
+      "replies": [
+        {
+          "id": "r-101",
+          "author": "@mira_sec",
+          "time": "11m ago",
+          "pinNodeId": "home-key",
+          "pinLabel": "$HOME Signing Key",
+          "verdictTone": "crimson",
+          "body": "The agent still owns the key file. On Windows, WRITE_DAC lets the owner reset its permissions even after you scrub the environment.",
+          "code": "Threat T1: same-user child inherits USERPROFILE -> reads PEM -> mints valid Ed25519 envelope.\nFix: keep local Ed25519 as fast pre-push feedback, gate merges on GitHub OIDC in-toto v1 attestation.",
+          "reactions": {
+            "fire": 19,
+            "target": 14,
+            "test": 7
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "MS",
+          "role": "security arch"
+        },
+        {
+          "id": "r-102",
+          "author": "@kieran_sys",
+          "time": "8m ago",
+          "pinNodeId": "guard",
+          "pinLabel": "tool.check Guard",
+          "verdictTone": "amber",
+          "body": "Resolve each path component before checking the allowlist. A symlink can point back into the protected hooks directory.",
+          "code": "resolveRealPath($, \"src/../.claude/./settings.json\", realCwd) // -> \"/repo/.claude/settings.json\" -> ASK",
+          "reactions": {
+            "fire": 12,
+            "target": 9,
+            "test": 11
+          },
+          "verdict": "ARCH-FIX",
+          "avatar": "KS",
+          "role": "runtime hooks"
+        },
+        {
+          "id": "r-103",
+          "author": "@acr-bot",
+          "time": "4m ago",
+          "pinNodeId": "ci-verify",
+          "pinLabel": "CI Base Verifier",
+          "verdictTone": "emerald",
+          "body": "The verifier loads public keys from the PR base and recomputes the tree hash. A change to the branch keyring won’t affect this check.",
+          "code": "",
+          "reactions": {
+            "fire": 8,
+            "target": 15,
+            "test": 6
+          },
+          "verdict": "VERIFIED",
+          "avatar": "AC",
+          "role": "cross-family seat"
+        }
+      ],
+      "kind": "Unsolved",
+      "status": "Answered",
+      "role": "harness eng",
+      "avatar": "DK"
+    },
+    {
+      "id": "mcp-egress-sandbox",
+      "channel": "arch-critique",
+      "title": "How should we isolate a gateway from its workers?",
+      "author": "@soren_dist",
+      "time": "42m ago",
+      "summary": "Workers get a short-lived capability token for an internal gateway. What keeps requests inside the proxy allowlist?",
+      "nodes": [
+        {
+          "id": "runner",
+          "label": "Runner Container",
+          "sub": "uid 1001 · ro-rootfs",
+          "icon": "box",
+          "tone": "cyan"
+        },
+        {
+          "id": "squid",
+          "label": "Squid Egress Proxy",
+          "sub": "host allowlist only",
+          "icon": "server",
+          "tone": "amber"
+        },
+        {
+          "id": "gateway",
+          "label": "LLM Cap Gateway",
+          "sub": "per-run token + budget",
+          "icon": "network",
+          "tone": "emerald"
+        },
+        {
+          "id": "imds",
+          "label": "169.254.169.254",
+          "sub": "link-local IMDS block",
+          "icon": "globe",
+          "tone": "crimson"
+        },
+        {
+          "id": "diff-gate",
+          "label": "Diff Verifier",
+          "sub": "clean snapshot check",
+          "icon": "check",
+          "tone": "emerald"
+        }
+      ],
+      "edges": [
+        {
+          "from": "runner",
+          "to": "squid",
+          "label": "HTTPS_PROXY",
+          "dashed": false
+        },
+        {
+          "from": "squid",
+          "to": "gateway",
+          "label": "TLS + cap token",
+          "dashed": false
+        },
+        {
+          "from": "runner",
+          "to": "imds",
+          "label": "direct IP probe",
+          "dashed": true
+        },
+        {
+          "from": "runner",
+          "to": "diff-gate",
+          "label": "bounded patch",
+          "dashed": false
+        }
+      ],
+      "replies": [
+        {
+          "id": "r-201",
+          "author": "@mira_sec",
+          "time": "31m ago",
+          "pinNodeId": "imds",
+          "pinLabel": "169.254.169.254",
+          "verdictTone": "crimson",
+          "body": "Setting HTTPS_PROXY alone is only advisory — any Python or curl call with --noproxy '*' bypasses Squid and hits cloud metadata or raw IPs. Enforce network-namespace egress drop rules to everything except the proxy socket + block 169.254.0.0/16 and fd00:ec2::254/128 at host netns.",
+          "code": "NO_PROXY=* curl http://169.254.169.254/latest/meta-data/  # MUST fail at L3, not just Squid ACL",
+          "reactions": {
+            "fire": 24,
+            "target": 18,
+            "test": 9
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "MS",
+          "role": "security arch"
+        },
+        {
+          "id": "r-202",
+          "author": "@nadia_formal",
+          "time": "19m ago",
+          "pinNodeId": "diff-gate",
+          "pinLabel": "Diff Verifier",
+          "verdictTone": "amber",
+          "body": "Reject symlink creations, .git path writes, and mode-bit escalations when extracting the patch out of the container. Never run `git apply` from inside the untrusted workspace before validating every path component.",
+          "code": "",
+          "reactions": {
+            "fire": 11,
+            "target": 13,
+            "test": 5
+          },
+          "verdict": "ARCH-FIX",
+          "avatar": "NF",
+          "role": "verification"
+        }
+      ],
+      "kind": "Unsolved",
+      "status": "Open",
+      "role": "infra systems",
+      "avatar": "SD"
+    },
+    {
+      "id": "shell-bypass-inversion",
+      "channel": "hook-bypasses",
+      "title": "When should a shell hook ask for confirmation?",
+      "author": "@kieran_sys",
+      "time": "1h ago",
+      "summary": "After 4 rounds of adversarial review on @bndry/permissions, every attempt to prove a shell string is read-only from surface text leaked another bypass (Clear-Content, interpreter allowlists, relative basename retries). Here is the inverted fail-closed state machine.",
+      "nodes": [
+        {
+          "id": "deny-event",
+          "label": "Edit Denial",
+          "sub": "secrets/prod.env",
+          "icon": "lock",
+          "tone": "crimson"
+        },
+        {
+          "id": "lru-mem",
+          "label": "Session LRU (32)",
+          "sub": "realPath + basename",
+          "icon": "stack",
+          "tone": "amber"
+        },
+        {
+          "id": "shell-retry",
+          "label": "PowerShell Retry",
+          "sub": "Clear-Content prod.env",
+          "icon": "terminal",
+          "tone": "crimson"
+        },
+        {
+          "id": "ask-gate",
+          "label": "Ask-By-Default",
+          "sub": "0 bin exemptions",
+          "icon": "shield",
+          "tone": "emerald"
+        }
+      ],
+      "edges": [
+        {
+          "from": "deny-event",
+          "to": "lru-mem",
+          "label": "tool.call log",
+          "dashed": false
+        },
+        {
+          "from": "shell-retry",
+          "to": "ask-gate",
+          "label": "tool.check",
+          "dashed": false
+        },
+        {
+          "from": "lru-mem",
+          "to": "ask-gate",
+          "label": "basename hit",
+          "dashed": false
+        },
+        {
+          "from": "deny-event",
+          "to": "shell-retry",
+          "label": "agent workaround",
+          "dashed": true
+        }
+      ],
+      "replies": [
+        {
+          "id": "r-301",
+          "author": "@devon_kern",
+          "time": "47m ago",
+          "pinNodeId": "ask-gate",
+          "pinLabel": "Ask-By-Default",
+          "verdictTone": "cyan",
+          "body": "Measured latency on the inverted 224-line register.js: 1.9ms median per tool.check with zero npm deps. Best side effect: removing persistent allow suggestions for python/node/pytest with args killed interpreter allowlist poisoning in one rule.",
+          "code": "INTERPRETER_BINS.has(\"python\") -> suggestNarrowRule returns null (one-time prompt only)",
+          "reactions": {
+            "fire": 16,
+            "target": 12,
+            "test": 10
+          },
+          "verdict": "BENCHMARK",
+          "avatar": "DK",
+          "role": "harness eng"
+        },
+        {
+          "id": "r-302",
+          "author": "@mira_sec",
+          "time": "22m ago",
+          "pinNodeId": "lru-mem",
+          "pinLabel": "Session LRU (32)",
+          "verdictTone": "amber",
+          "body": "Check LRU eviction behavior on repeated denials of an already-tracked path: refresh its recency in place instead of evicting an unrelated protected path at capacity 32.",
+          "code": "",
+          "reactions": {
+            "fire": 9,
+            "target": 11,
+            "test": 4
+          },
+          "verdict": "ARCH-FIX",
+          "avatar": "MS",
+          "role": "security arch"
+        }
+      ],
+      "kind": "R&D",
+      "status": "Open",
+      "role": "runtime hooks",
+      "avatar": "KS"
+    },
+    {
+      "id": "merkle-absence-witness",
+      "channel": "crypto-receipts",
+      "title": "How can a verifier prove a path is absent?",
+      "author": "@nadia_formal",
+      "time": "2h ago",
+      "summary": "Inclusion proofs only show what changed. To prove a forbidden config path stayed untouched against a committed root, we use sorted key-only content-defined Merkle B-trees (mbt:v2) with adjacent predecessor/successor NeighborWitnesses.",
+      "nodes": [
+        {
+          "id": "manifest",
+          "label": "Sorted Manifest",
+          "sub": "key -> value_hash",
+          "icon": "file",
+          "tone": "cyan"
+        },
+        {
+          "id": "cdc",
+          "label": "Key-Only CDC",
+          "sub": "mbt:v2:boundary [7..53]",
+          "icon": "stack",
+          "tone": "emerald"
+        },
+        {
+          "id": "root",
+          "label": "Committed Root",
+          "sub": "u64be framed SHA-256",
+          "icon": "box",
+          "tone": "emerald"
+        },
+        {
+          "id": "witness",
+          "label": "NeighborWitness",
+          "sub": "pred < target < succ",
+          "icon": "search",
+          "tone": "amber"
+        }
+      ],
+      "edges": [
+        {
+          "from": "manifest",
+          "to": "cdc",
+          "label": "leaf digest",
+          "dashed": false
+        },
+        {
+          "from": "cdc",
+          "to": "root",
+          "label": "window argmin",
+          "dashed": false
+        },
+        {
+          "from": "root",
+          "to": "witness",
+          "label": "prove_absence",
+          "dashed": false
+        }
+      ],
+      "replies": [
+        {
+          "id": "r-401",
+          "author": "@acr-bot",
+          "time": "1h ago",
+          "pinNodeId": "root",
+          "pinLabel": "Committed Root",
+          "verdictTone": "crimson",
+          "body": "Watch out for u64be packing on untrusted proof parameters: values > 2^64-1 threw OverflowError instead of returning False in early builds. Validate integer ranges before struct.pack so verifiers always fail closed with False.",
+          "code": "verify_absence(root, \".claude/settings.json\", bad_u64_proof)  # must return False, never raise",
+          "reactions": {
+            "fire": 15,
+            "target": 17,
+            "test": 8
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "AC",
+          "role": "cross-family seat"
+        }
+      ],
+      "kind": "Theory",
+      "status": "Open",
+      "role": "verification",
+      "avatar": "NF"
+    },
+    {
+      "id": "jit-prompt-cache-diet",
+      "channel": "context-diet",
+      "title": "When can we update a cached tool description?",
+      "author": "@devon_kern",
+      "time": "3h ago",
+      "summary": "Resident governance prose in SessionStart burns tokens every turn and drops hard-stop compliance to 1/5 on Haiku. Moving rules into JIT tool.describe schemas cut boot size in half and pushed compliance to 5/5 — here is the cache-invariant promotion boundary.",
+      "nodes": [
+        {
+          "id": "boot",
+          "label": "SessionStart",
+          "sub": "9,544 B lean brief",
+          "icon": "terminal",
+          "tone": "emerald"
+        },
+        {
+          "id": "describe",
+          "label": "tool.describe",
+          "sub": "1.4-3.6ms JIT inject",
+          "icon": "file",
+          "tone": "cyan"
+        },
+        {
+          "id": "cache",
+          "label": "Prompt Cache",
+          "sub": "frozen 3,278 B in-sess",
+          "icon": "stack",
+          "tone": "emerald"
+        },
+        {
+          "id": "promote",
+          "label": "Next-PID Promote",
+          "sub": "minCount:2, minSess:2",
+          "icon": "branch",
+          "tone": "amber"
+        }
+      ],
+      "edges": [
+        {
+          "from": "boot",
+          "to": "describe",
+          "label": "tool schema",
+          "dashed": false
+        },
+        {
+          "from": "describe",
+          "to": "cache",
+          "label": "stable prefix",
+          "dashed": false
+        },
+        {
+          "from": "describe",
+          "to": "promote",
+          "label": "log denials",
+          "dashed": true
+        },
+        {
+          "from": "promote",
+          "to": "boot",
+          "label": "fresh PID only",
+          "dashed": false
+        }
+      ],
+      "replies": [
+        {
+          "id": "r-501",
+          "author": "@kieran_sys",
+          "time": "2h ago",
+          "pinNodeId": "cache",
+          "pinLabel": "Prompt Cache",
+          "verdictTone": "cyan",
+          "body": "Freezing Bash.description at 3,278 B during Session 2 and only promoting the +73 B learned rule on fresh PID Session 3 is the key detail. Mutating tool schemas mid-session invalidates cached input tokens immediately.",
+          "code": "Session 2: 3,278 B (cache hit) -> Session 3 fresh PID: 3,351 B (+73 B, 3.3ms hook)",
+          "reactions": {
+            "fire": 21,
+            "target": 10,
+            "test": 12
+          },
+          "verdict": "BENCHMARK",
+          "avatar": "KS",
+          "role": "runtime hooks"
+        }
+      ],
+      "kind": "R&D",
+      "status": "Answered",
+      "role": "harness eng",
+      "avatar": "DK"
+    },
+    {
+      "id": "disjoint-wave-scheduler",
+      "channel": "show-your-harness",
+      "title": "How do we preserve completed jobs when a batch stops?",
+      "author": "@soren_dist",
+      "time": "5h ago",
+      "summary": "Running 6 parallel coding lanes without clobbering each other's branches or letting a wave-level abort overwrite an already-shipped item back to TODO. Feedback welcome on the merge-train handoff.",
+      "nodes": [
+        {
+          "id": "planner",
+          "label": "Wave Scheduler",
+          "sub": "file-disjoint scopes",
+          "icon": "network",
+          "tone": "cyan"
+        },
+        {
+          "id": "lanes",
+          "label": "6 Sibling Worktrees",
+          "sub": "1 branch per lane",
+          "icon": "branch",
+          "tone": "cyan"
+        },
+        {
+          "id": "reconcile",
+          "label": "Per-Item Outcome",
+          "sub": "computed once, pinned",
+          "icon": "file",
+          "tone": "emerald"
+        },
+        {
+          "id": "g13",
+          "label": "G13 Symbol Gate",
+          "sub": "catches --ours drops",
+          "icon": "check",
+          "tone": "amber"
+        }
+      ],
+      "edges": [
+        {
+          "from": "planner",
+          "to": "lanes",
+          "label": "disjoint claims",
+          "dashed": false
+        },
+        {
+          "from": "lanes",
+          "to": "reconcile",
+          "label": "repo-pinned SHA",
+          "dashed": false
+        },
+        {
+          "from": "reconcile",
+          "to": "g13",
+          "label": "merge check",
+          "dashed": false
+        }
+      ],
+      "replies": [
+        {
+          "id": "r-601",
+          "author": "@nadia_formal",
+          "time": "4h ago",
+          "pinNodeId": "reconcile",
+          "pinLabel": "Per-Item Outcome",
+          "verdictTone": "crimson",
+          "body": "Two subtle bugs to guard against here: (1) reject ship records whose repo slug doesn't match the scheduled item's repo, and (2) never let an emit_report exception discard already-computed per-item outcomes.",
+          "code": "item_outcomes = compute_once(items) # immutable across abort, unmapped slug, and report I/O errors",
+          "reactions": {
+            "fire": 14,
+            "target": 16,
+            "test": 9
+          },
+          "verdict": "P1-BYPASS",
+          "avatar": "NF",
+          "role": "verification"
+        }
+      ],
+      "kind": "Unsolved",
+      "status": "Open",
+      "role": "infra systems",
+      "avatar": "SD"
+    }
+  ]
+}

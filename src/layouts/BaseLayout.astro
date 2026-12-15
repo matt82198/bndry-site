@@ -1,0 +1,96 @@
+---
+import '../styles/global.css';
+import seed from '../data/threads.json';
+
+interface Props {
+  title: string;
+  description?: string;
+  activePath: string;
+  wide?: boolean;
+}
+
+const {
+  title,
+  description = 'Ask other developers for help with unsolved problems, theory, R&D and starter questions.',
+  activePath,
+  wide = false,
+} = Astro.props;
+
+const forum = activePath === '/' || activePath === '/channels';
+const resources = [
+  ['/hub', 'Registry'], ['/primitives', 'Primitives'], ['/studies', 'Studies'], ['/pricing', 'Config lab'],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | bndry.dev</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container wide header-inner">
+        <a href="/" class="brand" aria-label="bndry.dev home">
+          <span class="brand-mark" aria-hidden="true">
+            <img src="/favicon.svg" alt="" width="26" height="26" />
+          </span>
+          <span>bndry.dev</span>
+          <span class="brand-badge">free · open</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
+          {resources.map(([href, label]) => (
+            <a href={href} aria-current={href === activePath ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
+        {forum && <label class="identity">Current user
+          <select id="current-user">
+            {seed.users.map(user => <option>{user}</option>)}
+          </select>
+        </label>}
+      </div>
+    </header>
+    <main>
+      <div class:list={['container', {wide}]}><slot /></div>
+    </main>
+    <footer class="site-footer">
+      <div class="container wide footer-inner">
+        <a href="/"><strong>bndry.dev</strong></a>
+        <span>100% Free</span>
+      </div>
+    </footer>
+    <script>
+      document.addEventListener('click', async (event) => {
+        const button = event.target instanceof Element && event.target.closest<HTMLElement>('[data-copy]');
+        if (!button || !button.dataset.copy || button.dataset.copied) return;
+        const text = button.dataset.copy;
+        button.dataset.copied = '1';
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch {
+          const field = document.createElement('textarea');
+          field.value = text;
+          field.style.cssText = 'position:fixed;opacity:0';
+          document.body.append(field);
+          field.select();
+          try { copied = document.execCommand('copy'); } catch {}
+          field.remove();
+          button.focus();
+        }
+        const label = button.querySelector('[data-copy-label]') ?? button;
+        const old = label.textContent;
+        label.textContent = copied ? 'Copied ✓' : 'Copy failed';
+        if (!copied && button.id === 'copy-mermaid-btn') window.prompt('Copy Mermaid source', text);
+        setTimeout(() => {
+          label.textContent = old;
+          delete button.dataset.copied;
+        }, 1700);
+      });
+    </script>
+  </body>
+</html>

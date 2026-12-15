@@ -1,0 +1,129 @@
+---
+import Contributions from '../components/Contributions.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Config lab"
+  description="Generate a local managed-settings.json file and inspect the resulting hook and permission settings."
+  activePath="/pricing"
+>
+  <section id="policy-generator">
+    <h1>Config lab</h1>
+    <p class="lead">Choose settings or <a href="#presets">load a community preset</a>. Review and copy <code>managed-settings.json</code> when ready. Nothing is applied to your machine.</p>
+    <p id="preset-source" role="status"></p>
+    <div class="panel">
+      <div class="grid-2">
+        <div class="gen-controls">
+          <h3>Hook and permission settings</h3>
+          <label class="chk-row">
+            <input type="checkbox" id="opt-managed-only" checked />
+            <span>
+              <strong><code>allowManagedHooksOnly: true</code></strong>
+              <small>Ignore unmanaged user/repo hook overrides; run only approved local boundaries.</small>
+            </span>
+          </label>
+          <label class="chk-row">
+            <input type="checkbox" id="opt-fail-block" checked />
+            <span>
+              <strong><code>onFailure: "block"</code></strong>
+              <small>Fail closed if any permission check hook throws, times out, or returns malformed JSON.</small>
+            </span>
+          </label>
+          <label class="chk-row">
+            <input type="checkbox" id="opt-plugins" checked />
+            <span>
+              <strong>Enable local plugins</strong>
+              <small>Bundle <code>permissions@hook-guidance</code>, <code>hook-guidance@hook-guidance</code>, and <code>maps@hook-guidance</code>.</small>
+            </span>
+          </label>
+          <label class="chk-row">
+            <input type="checkbox" id="opt-never-auto" checked />
+            <span>
+              <strong>Require review for sensitive actions</strong>
+              <small>Ask before publishing or deploying. Deny edits to hook settings and environment files.</small>
+            </span>
+          </label>
+          <label class="chk-row">
+            <input type="checkbox" id="opt-narrow-allow" checked />
+            <span>
+              <strong>Allow specific commands</strong>
+              <small>Permit exact commands (<code>Bash(git status)</code>, <code>Bash(npm test)</code>) with zero interpreter wildcards.</small>
+            </span>
+          </label>
+        </div>
+
+        <div>
+          <div class="code-window tall" style="margin-top: 0;">
+            <div class="code-window-bar">
+              <span>managed-settings.json</span>
+              <button type="button" id="cfg-copy-btn" class="btn sm primary" data-copy="">
+                Copy JSON
+              </button>
+            </div>
+            <pre style="max-height: 440px;"><code id="cfg-output"></code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="presets">
+    <Contributions kind="preset" target="managed-settings" />
+  </div>
+
+  <section class="section">
+    <h2>Free access and licensing</h2>
+    <p class="lead"><strong>100% Free ($0).</strong> Explore <a href="/channels">public channels</a>, generate presets and use the <a href="/hub">MIT guardrails</a> for free. The guardrails run locally with <code>network.hosts: []</code>. No pricing tiers, no paywalled channels, no sales demos.</p>
+  </section>
+
+  <style>
+    #preset-source:empty { display: none; }
+    #preset-source { color: var(--text-muted); }
+    .gen-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.72rem;
+    }
+    .chk-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      background: var(--bg);
+      border: 1px solid var(--border-bright);
+      border-radius: var(--radius-sm);
+      padding: 0.68rem 0.82rem;
+      cursor: pointer;
+    }
+    .chk-row input {
+      margin-top: 0.22rem;
+      accent-color: var(--active);
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .chk-row small {
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.79rem;
+      margin-top: 0.15rem;
+    }
+  </style>
+
+  <script>
+    import { wireContributions } from '../scripts/contributions.js';
+    import { wirePreset } from '../scripts/config-preset.js';
+
+    const root = document.querySelector('[data-contributions]')!;
+    const { read, renderConfig } = wirePreset(document);
+    wireContributions(root, read);
+    root.addEventListener('contribution:load', event => {
+      const { kind, target, handle, title, payload } = (event as CustomEvent).detail;
+      if (kind !== 'preset' || target !== 'managed-settings' || !renderConfig(payload)) return;
+      document.getElementById('preset-source')!.textContent =
+        `Based on "${title}" by ${handle} (unverified). Edit the settings and share a new example.`;
+      document.getElementById('opt-managed-only')!.focus({ preventScroll: true });
+      document.getElementById('policy-generator')!.scrollIntoView();
+    });
+  </script>
+</BaseLayout>
