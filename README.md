@@ -1,6 +1,6 @@
 # bndry.dev
 
-Threads about trust boundaries. Developers open a channel, read the threads in it, sketch a system as a boundary diagram, and pin critiques to the node that worries them. A second page lists the `@bndry/*` guardrails that came out of those threads.
+Threads about trust boundaries. Developers open a channel, read the threads in it, sketch a system as a boundary diagram, and pin critiques to the node that worries them. A second page lists the `@bndry.dev/*` guardrails that came out of those threads.
 
 The guardrails live in [matt82198/bndry](https://github.com/matt82198/bndry), a Claude Code plugin marketplace. This repository is the site.
 
@@ -9,7 +9,7 @@ The guardrails live in [matt82198/bndry](https://github.com/matt82198/bndry), a 
 | Route | What it is |
 |---|---|
 | `/` and `/channels` | Channels and their threads. The page opens straight into a thread, with one dismissible tip on how to use it. Threads can carry a boundary diagram (`[Client] -> [Gateway] : request`, `-->` for an untrusted crossing) that replies pin to, and it exports to Mermaid. |
-| `/guardrails` | The four packages, `@bndry/permissions`, `@bndry/hook-guidance`, `@bndry/maps` and `@bndry/review-workflow`, with install commands and a fail-closed `managed-settings.json` example. Nothing is applied to your machine. |
+| `/guardrails` | The four packages, `@bndry.dev/permissions`, `@bndry.dev/hook-guidance`, `@bndry.dev/maps` and `@bndry.dev/review-workflow`, with install commands and a fail-closed `managed-settings.json` example. Nothing is applied to your machine. |
 | `GET /health` | Probes SQLite on every request. Returns 503 if the database is unwritable or locked. |
 
 ## Identity: no password

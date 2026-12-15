@@ -10,7 +10,7 @@ const CATALOG_PATH = path.join(ROOT, 'src', 'data', 'catalog.json');
 const GLOBAL_CSS_PATH = path.join(ROOT, 'src', 'styles', 'global.css');
 const DIST_DIR = path.join(ROOT, 'dist');
 
-const EXPECTED_PACKAGES = ['@bndry/permissions', '@bndry/hook-guidance', '@bndry/maps', '@bndry/review-workflow'];
+const EXPECTED_PACKAGES = ['@bndry.dev/permissions', '@bndry.dev/hook-guidance', '@bndry.dev/maps', '@bndry.dev/review-workflow'];
 const ROUTES = [
   { route: '/', file: path.join(DIST_DIR, 'index.html') },
   { route: '/channels', file: path.join(DIST_DIR, 'channels', 'index.html') },
@@ -24,7 +24,7 @@ const FORBIDDEN_COPY = [
   '@acr-bot', '@mira</option>', '@leo</option>',
   '@matt82198/aesop', 'AESOP_RECEIPT', 'claude-scripts', 'aesop-code-review', 'PolyForm', 'merkle_btree',
   'Field Note', 'Study 01', 'Crypto Lab', 'Config lab', '$0', '100% Free',
-  '$29', '/ seat / mo', 'SOC 2',
+  '$29', '/ seat / mo', 'SOC 2', '@bndry/',
 ];
 
 function readDistHtml(file) {
@@ -37,7 +37,7 @@ function readDistHtml(file) {
 describe('guardrail catalog contract', () => {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
 
-  it('lists exactly the four @bndry packages, all MIT, dependency-free and offline', () => {
+  it('lists exactly the four @bndry.dev packages, all MIT, dependency-free and offline', () => {
     assert.equal(catalog.marketplace, 'matt82198/bndry');
     assert.deepEqual(catalog.packages.map(p => p.name), EXPECTED_PACKAGES);
     for (const pkg of catalog.packages) {
@@ -45,10 +45,10 @@ describe('guardrail catalog contract', () => {
       assert.equal(pkg.zeroDeps, true, pkg.name);
       assert.deepEqual(pkg.networkHosts, [], pkg.name);
       assert.ok(Number.isInteger(pkg.testsPassing) && pkg.testsPassing > 0, `${pkg.name} measured test count`);
-      const id = pkg.name.replace('@bndry/', '');
+      const id = pkg.name.replace('@bndry.dev/', '');
       assert.equal(pkg.installCommand,
         `claude plugin marketplace add matt82198/bndry && claude plugin install ${id}@bndry --scope user`);
-      assert.match(pkg.npmCommand, new RegExp(`npm install --save-dev ${pkg.name} && claude --plugin-dir \\./node_modules/${pkg.name}$`));
+      assert.equal(pkg.npmCommand, `npm install --save-dev ${pkg.name} && claude --plugin-dir ./node_modules/${pkg.name}`);
     }
   });
 });
