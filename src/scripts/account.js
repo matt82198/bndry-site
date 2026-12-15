@@ -44,8 +44,9 @@ export async function api(path, body, { anonymous = false } = {}) {
       body: JSON.stringify(anonymous ? body : { userId: me?.id, ...body }),
     };
   const response = await fetch(path, { mode: 'same-origin', credentials: 'omit', cache: 'no-store', ...init });
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    let data = {};
+    try { data = await response.json(); } catch {}
     if (response.status === 401 && me) {
       me = null;
       writeStorage(identityKey, null);
@@ -53,7 +54,16 @@ export async function api(path, body, { anonymous = false } = {}) {
       throw new Error('That username is not on the server any more. Claim it again.');
     }
     if (response.status === 429) throw new Error('Too many posts. Try again in a minute.');
-    throw new Error(data.error || 'Something went wrong. Try again.');
+    throw new Error(data?.error || 'Something went wrong. Try again.');
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('Unexpected server response. Try again.');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Unexpected server response. Try again.');
   }
   return data;
 }
@@ -119,6 +129,9 @@ export function initAccount() {
 
   submitForm('#identity form', async fields => {
     const saved = await api('/api/users', fields, { anonymous: true });
+    if (typeof saved.id !== 'string' || !saved.id.trim() || typeof saved.username !== 'string' || !saved.username.trim()) {
+      throw new Error('Unexpected server response. Try again.');
+    }
     me = { id: saved.id, username: saved.username };
     writeStorage(identityKey, JSON.stringify(me));
     renderIdentity();
@@ -140,6 +153,9 @@ export function initAccount() {
 
   submitForm('#feedback form', async fields => {
     const created = await api('/api/feedback', fields);
+    if ((created.kind !== 'bug' && created.kind !== 'feature') || typeof created.title !== 'string' || !created.title.trim()) {
+      throw new Error('Unexpected server response. Try again.');
+    }
     setSiteStatus((created.kind === 'bug' ? 'Bug report' : 'Feature request') + ' submitted: ' + created.title);
     window.dispatchEvent(new CustomEvent('bndry:feedback', { detail: created }));
   });
