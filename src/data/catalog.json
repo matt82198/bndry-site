@@ -84,7 +84,6 @@
       "hooks": ["PreToolUse", "tool.check"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/29",
       "summary": "Atomic filesystem file-path leases for parallel coding agents with host-independent path canonicalization, CLI, and fail-closed Edit/Write guard.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install file-leases@bndry --scope user",
       "testCommand": "node --test plugins/file-leases/file-leases.test.mjs && claude plugin validate plugins/file-leases"
     },
     {
@@ -101,7 +100,6 @@
       "hooks": ["Stop", "CLI"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/30",
       "summary": "Stop-time claim-binding enforcement, configurable measured-cap guard, and offline transcript replay auditor that blocks unsupported state claims.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install claim-binding@bndry --scope user",
       "testCommand": "node --test plugins/claim-binding/claim-binding.test.mjs && claude plugin validate plugins/claim-binding"
     },
     {
@@ -118,7 +116,6 @@
       "hooks": ["CLI", "CI"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/31",
       "summary": "Offline signed test receipts bound to git HEAD^{tree} and verified against the base branch keyring so receipts survive squash merges.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install receipt-gate@bndry --scope user",
       "testCommand": "node --test tests/receipt-gate.test.mjs && claude plugin validate plugins/receipt-gate"
     },
     {
@@ -135,7 +132,6 @@
       "hooks": ["PreToolUse"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/32",
       "summary": "Fail-closed PreToolUse trust boundary enforcing worktree-only guardrail edits, git bypass-flag blocking, dynamic default-branch protection, and a hash-chained denial log.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install trust-boundary@bndry --scope user",
       "testCommand": "node --test plugins/trust-boundary/trust-boundary.test.mjs && claude plugin validate plugins/trust-boundary"
     },
     {
@@ -152,7 +148,6 @@
       "hooks": ["PreToolUse", "GitHook"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/33",
       "summary": "Fail-closed secret and credential scanner for Claude Code and git hooks scanning staged and committed git objects with masked-only output.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install secret-scanner@bndry --scope user",
       "testCommand": "node --test tests/secret-scanner.test.mjs && claude plugin validate plugins/secret-scanner"
     },
     {
@@ -169,7 +164,6 @@
       "hooks": ["PostToolUse", "PreToolUse"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/34",
       "summary": "Lossless PostToolUse shell output capping with SHA-256 verified disk archives, PreToolUse Read size guard, and deterministic session bucketing.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install output-cap@bndry --scope user",
       "testCommand": "node --test plugins/output-cap/output-cap.test.mjs && claude plugin validate plugins/output-cap"
     },
     {
@@ -186,7 +180,6 @@
       "hooks": ["CLI", "CI"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/35",
       "summary": "Fail-closed dead-gate detector verifying configured gate scripts are wired to live CI, git hook, package script, or Claude Code hook invokers.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install gate-inventory@bndry --scope user",
       "testCommand": "node --test plugins/gate-inventory/gate-inventory.test.mjs && claude plugin validate plugins/gate-inventory"
     },
     {
@@ -203,7 +196,6 @@
       "hooks": ["CLI", "CI"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/36",
       "summary": "Fail-closed test-runner isolation with throwaway HOME and git config, SHA-256 real-home tripwire, and git remote-refs tripwire.",
-      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install test-isolation@bndry --scope user",
       "testCommand": "node --test plugins/test-isolation/test-isolation.test.mjs && claude plugin validate plugins/test-isolation"
     }
   ]

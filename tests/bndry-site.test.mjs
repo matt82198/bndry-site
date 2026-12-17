@@ -64,8 +64,12 @@ describe('registry catalog contract', () => {
       assert.ok(pkg.repoUrl.startsWith('https://github.com/matt82198/bndry/'), `${pkg.name} repoUrl`);
       assert.ok(Number.isInteger(pkg.testsPassing) && pkg.testsPassing > 0, `${pkg.name} measured test count`);
       const id = pkg.name.replace('@bndry.dev/', '');
-      assert.equal(pkg.installCommand,
-        `claude plugin marketplace add matt82198/bndry && claude plugin install ${id}@bndry --scope user`);
+      if (pkg.status === 'merged' || pkg.status === 'on npm') {
+        assert.equal(pkg.installCommand,
+          `claude plugin marketplace add matt82198/bndry && claude plugin install ${id}@bndry --scope user`);
+      } else {
+        assert.equal(pkg.installCommand, undefined, `${pkg.name} must not expose installCommand while in review`);
+      }
       if (pkg.status === 'on npm') {
         assert.equal(pkg.npmCommand, `npm install --save-dev ${pkg.name} && claude --plugin-dir ./node_modules/${pkg.name}`);
       } else {
@@ -142,15 +146,21 @@ describe('compiled site', () => {
     const html = readDistHtml(ROUTES[2].file);
     const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
     const onNpmCount = catalog.packages.filter(p => p.status === 'on npm').length;
+    const mergedCount = catalog.packages.filter(p => p.status === 'merged').length;
+    const inReviewCount = catalog.packages.filter(p => p.status === 'in review').length;
+    const installableCount = onNpmCount + mergedCount;
+    assert.equal(onNpmCount + mergedCount + inReviewCount, EXPECTED_PACKAGES.length);
     for (const name of EXPECTED_PACKAGES) assert.ok(html.includes(name), name);
     assert.equal([...html.matchAll(/data-pkg-id="/g)].length, EXPECTED_PACKAGES.length);
     assert.ok(!html.includes('class="cmd-row"'), 'registry cards must not render inline cmd-row code blocks');
     assert.ok(!/<code[^>]*>[^<]*claude plugin/i.test(html), 'install commands must be copy buttons, not code blocks');
     assert.ok(!/<pre\b/i.test(html), 'registry page must not render container-breaking pre blocks');
-    assert.equal([...html.matchAll(/>Copy install command<\/button>/g)].length, EXPECTED_PACKAGES.length);
+    assert.ok(!html.includes('data-copy="undefined"'), 'cards must not render undefined copy payloads');
+    assert.equal([...html.matchAll(/>Copy install command<\/button>/g)].length, installableCount);
     assert.equal([...html.matchAll(/>Copy npm install<\/button>/g)].length, onNpmCount);
     assert.equal([...html.matchAll(/data-status="on npm"/g)].length, onNpmCount * 2);
-    assert.equal([...html.matchAll(/data-status="in review"/g)].length, (EXPECTED_PACKAGES.length - onNpmCount) * 2);
+    assert.equal([...html.matchAll(/data-status="merged"/g)].length, mergedCount * 2);
+    assert.equal([...html.matchAll(/data-status="in review"/g)].length, inReviewCount * 2);
     for (const marker of ['id="registry-search"', 'data-filter-role="Guard"', 'data-filter-source="community"',
       'id="submit-package"', 'Submit to registry', 'id="feedback-board"', 'allowManagedHooksOnly', 'onFailure']) {
       assert.ok(html.includes(marker), `/registry is missing ${marker}`);

@@ -84,11 +84,13 @@ const settings = JSON.stringify({
             <span class="hook-chip">{pkg.testsPassing} tests</span>
           </div>
           <div class="registry-card-actions">
-            <button type="button" class="btn sm primary" data-copy={pkg.installCommand} aria-label={`Copy install command for ${pkg.name}`}>Copy install command</button>
+            {pkg.installCommand && (
+              <button type="button" class="btn sm primary" data-copy={pkg.installCommand} aria-label={`Copy install command for ${pkg.name}`}>Copy install command</button>
+            )}
             {pkg.npmCommand && (
               <button type="button" class="btn sm" data-copy={pkg.npmCommand} aria-label={`Copy npm install for ${pkg.name}`}>Copy npm install</button>
             )}
-            <a class="btn sm" href={pkg.repoUrl} rel="noopener noreferrer">{pkg.status === 'in review' && pkg.prNumber ? `PR #${pkg.prNumber} ↗` : 'Source ↗'}</a>
+            <a class={pkg.installCommand ? 'btn sm' : 'btn sm primary'} href={pkg.repoUrl} rel="noopener noreferrer">{pkg.status === 'in review' && pkg.prNumber ? `PR #${pkg.prNumber} ↗` : 'Source ↗'}</a>
           </div>
         </article>
       ))}

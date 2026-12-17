@@ -55,6 +55,9 @@ function packageCard(pkg) {
   const testsChip = Number.isInteger(pkg.testsPassing)
     ? `<span class="hook-chip">${pkg.testsPassing} tests</span>`
     : '';
+  const installBtn = pkg.installCommand
+    ? `<button type="button" class="btn sm primary" data-copy="${esc(pkg.installCommand)}" aria-label="Copy install command for ${esc(pkg.name)}">Copy install command</button>`
+    : '';
   const npmBtn = pkg.npmCommand
     ? `<button type="button" class="btn sm" data-copy="${esc(pkg.npmCommand)}" aria-label="Copy npm install for ${esc(pkg.name)}">Copy npm install</button>`
     : '';
@@ -67,8 +70,9 @@ function packageCard(pkg) {
   const linkLabel = pkg.status === 'in review' && Number.isInteger(pkg.prNumber)
     ? `PR #${pkg.prNumber} ↗`
     : 'Source ↗';
+  const linkClass = installBtn ? 'btn sm' : 'btn sm primary';
   const sourceLink = safeRepoUrl
-    ? `<a class="btn sm" href="${esc(safeRepoUrl)}" rel="noopener noreferrer">${linkLabel}</a>`
+    ? `<a class="${linkClass}" href="${esc(safeRepoUrl)}" rel="noopener noreferrer">${linkLabel}</a>`
     : '';
   return `<article class="registry-card" data-pkg-id="${esc(pkg.id)}" data-role="${esc(pkg.role)}" data-source="${source}"${statusAttr}>
     <div class="registry-card-top">
@@ -84,7 +88,7 @@ function packageCard(pkg) {
     <p class="pkg-summary">${esc(pkg.summary)}</p>
     <div class="hook-chips">${hooks}${zeroChip}${testsChip}</div>
     <div class="registry-card-actions">
-      <button type="button" class="btn sm primary" data-copy="${esc(pkg.installCommand)}" aria-label="Copy install command for ${esc(pkg.name)}">Copy install command</button>
+      ${installBtn}
       ${npmBtn}
       ${sourceLink}
     </div>
