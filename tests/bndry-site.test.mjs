@@ -20,6 +20,9 @@ const EXPECTED_PACKAGES = [
   '@bndry.dev/claim-binding',
   '@bndry.dev/receipt-gate',
   '@bndry.dev/trust-boundary',
+  '@bndry.dev/secret-scanner',
+  '@bndry.dev/output-cap',
+  '@bndry.dev/gate-inventory',
 ];
 const VALID_STATUSES = new Set(['in review', 'merged', 'on npm']);
 const ROUTES = [

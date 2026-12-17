@@ -137,6 +137,57 @@
       "summary": "Fail-closed PreToolUse trust boundary enforcing worktree-only guardrail edits, git bypass-flag blocking, dynamic default-branch protection, and a hash-chained denial log.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install trust-boundary@bndry --scope user",
       "testCommand": "node --test plugins/trust-boundary/trust-boundary.test.mjs && claude plugin validate plugins/trust-boundary"
+    },
+    {
+      "id": "secret-scanner",
+      "name": "@bndry.dev/secret-scanner",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 7,
+      "role": "Guard",
+      "status": "in review",
+      "prNumber": 33,
+      "hooks": ["PreToolUse", "GitHook"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/33",
+      "summary": "Fail-closed secret and credential scanner for Claude Code and git hooks scanning staged and committed git objects with masked-only output.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install secret-scanner@bndry --scope user",
+      "testCommand": "node --test tests/secret-scanner.test.mjs && claude plugin validate plugins/secret-scanner"
+    },
+    {
+      "id": "output-cap",
+      "name": "@bndry.dev/output-cap",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 13,
+      "role": "Context",
+      "status": "in review",
+      "prNumber": 34,
+      "hooks": ["PostToolUse", "PreToolUse"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/34",
+      "summary": "Lossless PostToolUse shell output capping with SHA-256 verified disk archives, PreToolUse Read size guard, and deterministic session bucketing.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install output-cap@bndry --scope user",
+      "testCommand": "node --test plugins/output-cap/output-cap.test.mjs && claude plugin validate plugins/output-cap"
+    },
+    {
+      "id": "gate-inventory",
+      "name": "@bndry.dev/gate-inventory",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 12,
+      "role": "Guard",
+      "status": "in review",
+      "prNumber": 35,
+      "hooks": ["CLI", "CI"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/35",
+      "summary": "Fail-closed dead-gate detector verifying configured gate scripts are wired to live CI, git hook, package script, or Claude Code hook invokers.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install gate-inventory@bndry --scope user",
+      "testCommand": "node --test plugins/gate-inventory/gate-inventory.test.mjs && claude plugin validate plugins/gate-inventory"
     }
   ]
 }
