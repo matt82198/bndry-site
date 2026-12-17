@@ -15,7 +15,7 @@ const settings = JSON.stringify({
     ],
   },
   enabledPlugins: Object.fromEntries(
-    catalog.packages.filter(p => p.status === 'on npm' && p.id !== 'review-workflow').map(p => [p.id + '@bndry', true]),
+    catalog.packages.filter(p => Boolean(p.installCommand) && p.id !== 'review-workflow').map(p => [p.id + '@bndry', true]),
   ),
 }, null, 2);
 ---
