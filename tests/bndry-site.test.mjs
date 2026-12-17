@@ -165,6 +165,24 @@ describe('compiled site', () => {
       'id="submit-package"', 'Submit to registry', 'id="feedback-board"', 'allowManagedHooksOnly', 'onFailure']) {
       assert.ok(html.includes(marker), `/registry is missing ${marker}`);
     }
+    const copyMatch = html.match(/id="copy-settings-btn"[^>]*data-copy="([^"]+)"/);
+    assert.ok(copyMatch, 'missing #copy-settings-btn data-copy');
+    const decoded = copyMatch[1]
+      .replace(/&quot;/g, '"')
+      .replace(/&#34;/g, '"')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>');
+    const settingsPayload = JSON.parse(decoded);
+    const expectedEnabled = Object.fromEntries(
+      catalog.packages
+        .filter(p => Boolean(p.installCommand) && p.id !== 'review-workflow')
+        .map(p => [p.id + '@bndry', true]),
+    );
+    assert.deepEqual(settingsPayload.enabledPlugins, expectedEnabled);
+    const registrySource = fs.readFileSync(path.join(ROOT, 'src', 'pages', 'registry.astro'), 'utf8');
+    assert.ok(registrySource.includes('Boolean(p.installCommand)'), 'enabledPlugins must include all marketplace-installable (merged and on npm) packages');
+    assert.ok(!registrySource.includes("p.status === 'on npm'"), 'enabledPlugins must not omit merged packages');
   });
 
   it('resolves every internal link and leaks no personal paths', () => {
