@@ -4,6 +4,8 @@ import catalog from '../data/catalog.json';
 import { REGISTRY_HOOKS, REGISTRY_LICENSES, REGISTRY_ROLES } from '../scripts/rules.js';
 import '../styles/registry.css';
 
+const STATUS_LABELS = { 'on npm': 'On npm', merged: 'Merged', 'in review': 'In review' };
+const STATUS_SLUGS = { 'on npm': 'on-npm', merged: 'merged', 'in review': 'in-review' };
 const packages = catalog.packages.map(p => ({ ...p, source: 'official', author: '@bndry' }));
 const settings = JSON.stringify({
   allowManagedHooksOnly: true,
@@ -12,7 +14,9 @@ const settings = JSON.stringify({
       { matcher: 'Bash|PowerShell|Edit|Write', hooks: [{ type: 'command', command: 'your-policy-gate', onFailure: 'block' }] },
     ],
   },
-  enabledPlugins: Object.fromEntries(catalog.packages.filter(p => p.id !== 'review-workflow').map(p => [p.id + '@bndry', true])),
+  enabledPlugins: Object.fromEntries(
+    catalog.packages.filter(p => p.status === 'on npm' && p.id !== 'review-workflow').map(p => [p.id + '@bndry', true]),
+  ),
 }, null, 2);
 ---
 <BaseLayout
@@ -60,11 +64,14 @@ const settings = JSON.stringify({
 
     <div id="registry-grid" class="registry-grid">
       {packages.map(pkg => (
-        <article class="registry-card" data-pkg-id={pkg.id} data-role={pkg.role} data-source="official">
+        <article class="registry-card" data-pkg-id={pkg.id} data-role={pkg.role} data-source="official" data-status={pkg.status}>
           <div class="registry-card-top">
             <div class="registry-badges">
               <span class="source-pill official">Official</span>
               <span class="role-pill">{pkg.role}</span>
+              {pkg.status && STATUS_LABELS[pkg.status] && (
+                <span class={`status-pill ${STATUS_SLUGS[pkg.status]}`} data-status={pkg.status}>{STATUS_LABELS[pkg.status]}</span>
+              )}
             </div>
             <span class="meta">v{pkg.version} · {pkg.license}</span>
           </div>
@@ -77,9 +84,13 @@ const settings = JSON.stringify({
             <span class="hook-chip">{pkg.testsPassing} tests</span>
           </div>
           <div class="registry-card-actions">
-            <button type="button" class="btn sm primary" data-copy={pkg.installCommand} aria-label={`Copy install command for ${pkg.name}`}>Copy install command</button>
-            <button type="button" class="btn sm" data-copy={pkg.npmCommand} aria-label={`Copy npm install for ${pkg.name}`}>Copy npm install</button>
-            <a class="btn sm" href={pkg.repoUrl} rel="noopener noreferrer">Source ↗</a>
+            {pkg.installCommand && (
+              <button type="button" class="btn sm primary" data-copy={pkg.installCommand} aria-label={`Copy install command for ${pkg.name}`}>Copy install command</button>
+            )}
+            {pkg.npmCommand && (
+              <button type="button" class="btn sm" data-copy={pkg.npmCommand} aria-label={`Copy npm install for ${pkg.name}`}>Copy npm install</button>
+            )}
+            <a class={pkg.installCommand ? 'btn sm' : 'btn sm primary'} href={pkg.repoUrl} rel="noopener noreferrer">{pkg.status === 'in review' && pkg.prNumber ? `PR #${pkg.prNumber} ↗` : 'Source ↗'}</a>
           </div>
         </article>
       ))}

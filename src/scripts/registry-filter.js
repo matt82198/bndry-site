@@ -10,6 +10,7 @@ export function filterPackages(packages, { query = '', role = '', source = '' } 
       pkg.name,
       pkg.summary,
       pkg.role,
+      pkg.status ?? '',
       pkg.license,
       pkg.author ?? '',
       ...(pkg.hooks ?? []),

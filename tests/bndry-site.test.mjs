@@ -11,7 +11,21 @@ const CATALOG_PATH = path.join(ROOT, 'src', 'data', 'catalog.json');
 const GLOBAL_CSS_PATH = path.join(ROOT, 'src', 'styles', 'global.css');
 const DIST_DIR = path.join(ROOT, 'dist');
 
-const EXPECTED_PACKAGES = ['@bndry.dev/permissions', '@bndry.dev/hook-guidance', '@bndry.dev/maps', '@bndry.dev/review-workflow'];
+const EXPECTED_PACKAGES = [
+  '@bndry.dev/permissions',
+  '@bndry.dev/hook-guidance',
+  '@bndry.dev/maps',
+  '@bndry.dev/review-workflow',
+  '@bndry.dev/file-leases',
+  '@bndry.dev/claim-binding',
+  '@bndry.dev/receipt-gate',
+  '@bndry.dev/trust-boundary',
+  '@bndry.dev/secret-scanner',
+  '@bndry.dev/output-cap',
+  '@bndry.dev/gate-inventory',
+  '@bndry.dev/test-isolation',
+];
+const VALID_STATUSES = new Set(['in review', 'merged', 'on npm']);
 const ROUTES = [
   { route: '/', file: path.join(DIST_DIR, 'index.html') },
   { route: '/channels', file: path.join(DIST_DIR, 'channels', 'index.html') },
@@ -38,20 +52,33 @@ function readDistHtml(file) {
 describe('registry catalog contract', () => {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
 
-  it('lists exactly the four @bndry.dev packages, all MIT, dependency-free and offline', () => {
+  it('lists all official @bndry.dev packages, all MIT, dependency-free, offline, and with valid status', () => {
     assert.equal(catalog.marketplace, 'matt82198/bndry');
     assert.deepEqual(catalog.packages.map(p => p.name), EXPECTED_PACKAGES);
     for (const pkg of catalog.packages) {
       assert.equal(pkg.license, 'MIT', pkg.name);
       assert.equal(pkg.zeroDeps, true, pkg.name);
       assert.deepEqual(pkg.networkHosts, [], pkg.name);
+      assert.ok(VALID_STATUSES.has(pkg.status), `${pkg.name} valid status`);
       assert.ok(Array.isArray(pkg.hooks) && pkg.hooks.length > 0, `${pkg.name} hook points`);
       assert.ok(pkg.repoUrl.startsWith('https://github.com/matt82198/bndry/'), `${pkg.name} repoUrl`);
       assert.ok(Number.isInteger(pkg.testsPassing) && pkg.testsPassing > 0, `${pkg.name} measured test count`);
       const id = pkg.name.replace('@bndry.dev/', '');
-      assert.equal(pkg.installCommand,
-        `claude plugin marketplace add matt82198/bndry && claude plugin install ${id}@bndry --scope user`);
-      assert.equal(pkg.npmCommand, `npm install --save-dev ${pkg.name} && claude --plugin-dir ./node_modules/${pkg.name}`);
+      if (pkg.status === 'merged' || pkg.status === 'on npm') {
+        assert.equal(pkg.installCommand,
+          `claude plugin marketplace add matt82198/bndry && claude plugin install ${id}@bndry --scope user`);
+      } else {
+        assert.equal(pkg.installCommand, undefined, `${pkg.name} must not expose installCommand while in review`);
+      }
+      if (pkg.status === 'on npm') {
+        assert.equal(pkg.npmCommand, `npm install --save-dev ${pkg.name} && claude --plugin-dir ./node_modules/${pkg.name}`);
+      } else {
+        assert.equal(pkg.npmCommand, undefined, `${pkg.name} must not expose npmCommand before publishing`);
+      }
+      if (pkg.status === 'in review') {
+        assert.ok(Number.isInteger(pkg.prNumber) && pkg.prNumber > 0, `${pkg.name} prNumber`);
+        assert.equal(pkg.repoUrl, `https://github.com/matt82198/bndry/pull/${pkg.prNumber}`);
+      }
     }
   });
 });
@@ -117,13 +144,23 @@ describe('compiled site', () => {
 
   it('renders /registry as a filterable marketplace with copy-only install buttons and zero install code blocks', () => {
     const html = readDistHtml(ROUTES[2].file);
+    const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
+    const onNpmCount = catalog.packages.filter(p => p.status === 'on npm').length;
+    const mergedCount = catalog.packages.filter(p => p.status === 'merged').length;
+    const inReviewCount = catalog.packages.filter(p => p.status === 'in review').length;
+    const installableCount = onNpmCount + mergedCount;
+    assert.equal(onNpmCount + mergedCount + inReviewCount, EXPECTED_PACKAGES.length);
     for (const name of EXPECTED_PACKAGES) assert.ok(html.includes(name), name);
-    assert.equal([...html.matchAll(/data-pkg-id="/g)].length, 4);
+    assert.equal([...html.matchAll(/data-pkg-id="/g)].length, EXPECTED_PACKAGES.length);
     assert.ok(!html.includes('class="cmd-row"'), 'registry cards must not render inline cmd-row code blocks');
     assert.ok(!/<code[^>]*>[^<]*claude plugin/i.test(html), 'install commands must be copy buttons, not code blocks');
     assert.ok(!/<pre\b/i.test(html), 'registry page must not render container-breaking pre blocks');
-    assert.equal([...html.matchAll(/>Copy install command<\/button>/g)].length, 4);
-    assert.equal([...html.matchAll(/>Copy npm install<\/button>/g)].length, 4);
+    assert.ok(!html.includes('data-copy="undefined"'), 'cards must not render undefined copy payloads');
+    assert.equal([...html.matchAll(/>Copy install command<\/button>/g)].length, installableCount);
+    assert.equal([...html.matchAll(/>Copy npm install<\/button>/g)].length, onNpmCount);
+    assert.equal([...html.matchAll(/data-status="on npm"/g)].length, onNpmCount * 2);
+    assert.equal([...html.matchAll(/data-status="merged"/g)].length, mergedCount * 2);
+    assert.equal([...html.matchAll(/data-status="in review"/g)].length, inReviewCount * 2);
     for (const marker of ['id="registry-search"', 'data-filter-role="Guard"', 'data-filter-source="community"',
       'id="submit-package"', 'Submit to registry', 'id="feedback-board"', 'allowManagedHooksOnly', 'onFailure']) {
       assert.ok(html.includes(marker), `/registry is missing ${marker}`);
@@ -147,16 +184,19 @@ describe('compiled site', () => {
 
 describe('registry marketplace filter', () => {
   const sample = [
-    { name: '@bndry.dev/permissions', role: 'Guard', source: 'official', license: 'MIT', author: '@bndry', hooks: ['tool.check'], summary: 'Resolves real paths before judging them.', zeroDeps: true },
-    { name: '@bndry.dev/maps', role: 'Context', source: 'official', license: 'MIT', author: '@bndry', hooks: ['tool.describe'], summary: 'Workspace map headings.', zeroDeps: true },
+    { name: '@bndry.dev/permissions', role: 'Guard', status: 'on npm', source: 'official', license: 'MIT', author: '@bndry', hooks: ['tool.check'], summary: 'Resolves real paths before judging them.', zeroDeps: true },
+    { name: '@bndry.dev/maps', role: 'Context', status: 'on npm', source: 'official', license: 'MIT', author: '@bndry', hooks: ['tool.describe'], summary: 'Workspace map headings.', zeroDeps: true },
+    { name: '@bndry.dev/file-leases', role: 'Guard', status: 'in review', source: 'official', license: 'MIT', author: '@bndry', hooks: ['PreToolUse'], summary: 'Atomic filesystem file-path leases.', zeroDeps: true },
     { name: '@acme/egress-guard', role: 'Guard', source: 'community', license: 'Apache-2.0', author: '@robin', hooks: ['PreToolUse'], summary: 'Blocks raw metadata IP calls.', zeroDeps: false },
   ];
 
-  it('filters packages by role, source, and multi-term search queries', () => {
-    assert.deepEqual(filterPackages(sample, { role: 'Guard' }).map(p => p.name), ['@bndry.dev/permissions', '@acme/egress-guard']);
+  it('filters packages by role, source, status, and multi-term search queries', () => {
+    assert.deepEqual(filterPackages(sample, { role: 'Guard' }).map(p => p.name), ['@bndry.dev/permissions', '@bndry.dev/file-leases', '@acme/egress-guard']);
     assert.deepEqual(filterPackages(sample, { role: 'Guard', source: 'community' }).map(p => p.name), ['@acme/egress-guard']);
     assert.deepEqual(filterPackages(sample, { query: 'metadata pretooluse' }).map(p => p.name), ['@acme/egress-guard']);
     assert.deepEqual(filterPackages(sample, { query: 'zero-deps headings' }).map(p => p.name), ['@bndry.dev/maps']);
+    assert.deepEqual(filterPackages(sample, { query: 'in review' }).map(p => p.name), ['@bndry.dev/file-leases']);
+    assert.deepEqual(filterPackages(sample, { query: 'on npm' }).map(p => p.name), ['@bndry.dev/permissions', '@bndry.dev/maps']);
     assert.deepEqual(filterPackages(sample, { query: 'nonexistent-xyz' }), []);
   });
 
