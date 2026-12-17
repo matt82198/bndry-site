@@ -105,6 +105,18 @@
   color: var(--active);
   background: var(--bg-code);
 }
+.status-pill {
+  font: 600 11px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: var(--bg-panel);
+}
+.status-pill.on-npm { color: var(--emerald); }
+.status-pill.merged { color: var(--active); }
+.status-pill.in-review { color: var(--amber); }
 .pkg-title {
   font: 700 17px var(--font-mono);
   margin: 0;

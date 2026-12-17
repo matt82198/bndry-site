@@ -17,6 +17,18 @@ const SOURCE_LABELS = {
   unknown: 'Unknown',
 };
 
+const STATUS_LABELS = {
+  'on npm': 'On npm',
+  merged: 'Merged',
+  'in review': 'In review',
+};
+
+const STATUS_SLUGS = {
+  'on npm': 'on-npm',
+  merged: 'merged',
+  'in review': 'in-review',
+};
+
 function normalizeSource(value) {
   if (value === 'official') return 'official';
   if (value === 'community') return 'community';
@@ -47,14 +59,23 @@ function packageCard(pkg) {
     ? `<button type="button" class="btn sm" data-copy="${esc(pkg.npmCommand)}" aria-label="Copy npm install for ${esc(pkg.name)}">Copy npm install</button>`
     : '';
   const safeRepoUrl = safeHttpsUrl(pkg.repoUrl);
-  const sourceLink = safeRepoUrl
-    ? `<a class="btn sm" href="${esc(safeRepoUrl)}" rel="noopener noreferrer">Source ↗</a>`
+  const statusLabel = typeof pkg.status === 'string' && STATUS_LABELS[pkg.status] ? STATUS_LABELS[pkg.status] : null;
+  const statusPill = statusLabel
+    ? `<span class="status-pill ${STATUS_SLUGS[pkg.status]}" data-status="${esc(pkg.status)}">${statusLabel}</span>`
     : '';
-  return `<article class="registry-card" data-pkg-id="${esc(pkg.id)}" data-role="${esc(pkg.role)}" data-source="${source}">
+  const statusAttr = statusLabel ? ` data-status="${esc(pkg.status)}"` : '';
+  const linkLabel = pkg.status === 'in review' && Number.isInteger(pkg.prNumber)
+    ? `PR #${pkg.prNumber} ↗`
+    : 'Source ↗';
+  const sourceLink = safeRepoUrl
+    ? `<a class="btn sm" href="${esc(safeRepoUrl)}" rel="noopener noreferrer">${linkLabel}</a>`
+    : '';
+  return `<article class="registry-card" data-pkg-id="${esc(pkg.id)}" data-role="${esc(pkg.role)}" data-source="${source}"${statusAttr}>
     <div class="registry-card-top">
       <div class="registry-badges">
         <span class="source-pill ${source}">${sourceLabel}</span>
         <span class="role-pill">${esc(pkg.role)}</span>
+        ${statusPill}
       </div>
       <span class="meta">v${esc(pkg.version)} · ${esc(pkg.license)}</span>
     </div>

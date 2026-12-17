@@ -395,15 +395,24 @@ test('without trusted proxy, spoofed X-Forwarded-For or Fly-Client-IP does not g
   assert.equal((await api.post('/api/users', sam, { 'Fly-Client-IP': '198.51.100.78' })).status, 429);
 });
 
-test('GET /api/registry returns all four official @bndry.dev packages and community submissions persist across restart', async t => {
+test('GET /api/registry returns all official @bndry.dev packages and community submissions persist across restart', async t => {
   const database = scratch(t);
   let api = await start(t, database);
   const initial = await api.get('/api/registry');
   assert.equal(initial.status, 200);
-  assert.equal(initial.body.packages.length, 4);
+  assert.equal(initial.body.packages.length, 8);
   assert.deepEqual(
     initial.body.packages.map(p => p.name).sort(),
-    ['@bndry.dev/hook-guidance', '@bndry.dev/maps', '@bndry.dev/permissions', '@bndry.dev/review-workflow'],
+    [
+      '@bndry.dev/claim-binding',
+      '@bndry.dev/file-leases',
+      '@bndry.dev/hook-guidance',
+      '@bndry.dev/maps',
+      '@bndry.dev/permissions',
+      '@bndry.dev/receipt-gate',
+      '@bndry.dev/review-workflow',
+      '@bndry.dev/trust-boundary',
+    ],
   );
   assert.ok(initial.body.packages.every(p => p.source === 'official'));
   assert.deepEqual(initial.body.feedback, []);
@@ -457,7 +466,7 @@ test('GET /api/registry returns all four official @bndry.dev packages and commun
   api = await start(t, database);
   const reloaded = await api.get('/api/registry');
   assert.equal(reloaded.status, 200);
-  assert.equal(reloaded.body.packages.length, 5);
+  assert.equal(reloaded.body.packages.length, 9);
   const community = reloaded.body.packages.find(p => p.name === '@acme/path-guard');
   assert.ok(community);
   assert.equal(community.author, '@robin');
