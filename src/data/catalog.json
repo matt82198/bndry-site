@@ -188,6 +188,23 @@
       "summary": "Fail-closed dead-gate detector verifying configured gate scripts are wired to live CI, git hook, package script, or Claude Code hook invokers.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install gate-inventory@bndry --scope user",
       "testCommand": "node --test plugins/gate-inventory/gate-inventory.test.mjs && claude plugin validate plugins/gate-inventory"
+    },
+    {
+      "id": "test-isolation",
+      "name": "@bndry.dev/test-isolation",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "testsPassing": 6,
+      "role": "Guard",
+      "status": "in review",
+      "prNumber": 36,
+      "hooks": ["CLI", "CI"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/36",
+      "summary": "Fail-closed test-runner isolation with throwaway HOME and git config, SHA-256 real-home tripwire, and git remote-refs tripwire.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install test-isolation@bndry --scope user",
+      "testCommand": "node --test plugins/test-isolation/test-isolation.test.mjs && claude plugin validate plugins/test-isolation"
     }
   ]
 }

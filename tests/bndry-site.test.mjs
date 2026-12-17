@@ -23,6 +23,7 @@ const EXPECTED_PACKAGES = [
   '@bndry.dev/secret-scanner',
   '@bndry.dev/output-cap',
   '@bndry.dev/gate-inventory',
+  '@bndry.dev/test-isolation',
 ];
 const VALID_STATUSES = new Set(['in review', 'merged', 'on npm']);
 const ROUTES = [
