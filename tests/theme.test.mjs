@@ -69,7 +69,7 @@ test('the built header pairs the shield with the current section on every route'
     const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0];
     assert.match(header, /class="brand-mark"[^>]*>\s*<img [^>]*src="\/favicon.svg"/);
     const current = [...header.matchAll(/aria-current="(\w+)"/g)];
-    assert.deepEqual(current.map(m => m[1]), [!page || page === 'channels/' ? 'location' : 'page']);
+    assert.deepEqual(current.map(m => m[1]), [page === 'channels/' ? 'location' : 'page']);
   }
 });
 

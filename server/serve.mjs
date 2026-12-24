@@ -50,12 +50,13 @@ try {
 }
 
 const server = createServer((req, res) => {
-  let path;
+  let url;
   try {
-    path = new URL(req.url, 'http://localhost').pathname;
+    url = new URL(req.url, 'http://localhost');
   } catch {
     return res.writeHead(400).end();
   }
+  const { pathname: path, searchParams } = url;
   if (path.startsWith('/api/')) return forum(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -68,6 +69,10 @@ const server = createServer((req, res) => {
     } catch {
       return res.writeHead(503).end('unavailable');
     }
+  }
+  // Bookmarks made before the Registry became the home page.
+  if (path === '/' && (searchParams.has('thread') || searchParams.has('channel'))) {
+    return res.writeHead(302, { Location: '/channels' + url.search }).end();
   }
   if (path === '/guardrails' || path === '/guardrails/') {
     return res.writeHead(308, { Location: '/registry' }).end();

@@ -8,8 +8,8 @@ The official guardrails live in [matt82198/bndry](https://github.com/matt82198/b
 
 | Route | What it is |
 |---|---|
-| `/` and `/channels` | Channels and their threads. The page opens straight into a thread, with one dismissible tip on how to use it. Threads can carry a boundary diagram (`[Client] -> [Gateway] : request`, `-->` for an untrusted crossing) that replies pin to, and it exports to Mermaid. |
-| `/registry` | Filterable marketplace of official `@bndry.dev/*` packages (`@bndry.dev/permissions`, `@bndry.dev/hook-guidance`, `@bndry.dev/maps`, `@bndry.dev/review-workflow`) and community submissions, one-click `Copy install command` / `Copy npm install` buttons, a fail-closed `managed-settings.json` copy button, and a feature request / bug report board. `/guardrails` redirects `308` to `/registry`. |
+| `/` and `/registry` | Registry opens by default. Search official `@bndry.dev/*` packages and community submissions, copy install commands and managed settings, or submit feedback. `/guardrails` redirects to `/registry`. |
+| `/channels` | Discussions by channel. Open a thread, pin replies to a boundary diagram, or export the diagram to Mermaid. Old home links with `?thread=` or `?channel=` redirect here and keep the query string. |
 | `GET /health` | Probes SQLite on every request. Returns 503 if the database is unwritable or locked. |
 
 ## Identity: no password

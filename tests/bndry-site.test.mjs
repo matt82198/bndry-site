@@ -93,7 +93,7 @@ describe('CSS layout contract', () => {
 });
 
 describe('compiled site', () => {
-  it('builds Channels, its deep-link alias and Registry, and nothing from the old portfolio', () => {
+  it('builds Registry at home and /registry, plus Discussions, and nothing from the old portfolio', () => {
     for (const { file } of ROUTES) readDistHtml(file);
     for (const name of REMOVED_ROUTES) assert.ok(!fs.existsSync(path.join(DIST_DIR, name)), `${name} must not be built`);
   });
@@ -103,22 +103,29 @@ describe('compiled site', () => {
       const html = readDistHtml(file);
       const nav = html.match(/<nav\b[^>]*aria-label="Primary"[^>]*>([\s\S]*?)<\/nav>/)[1];
       assert.deepEqual([...nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(m => [m[1], m[2]]),
-        [['/', 'Channels'], ['/registry', 'Registry']], route);
-      assert.equal([...nav.matchAll(/aria-current=/g)].length, 1, route);
+        [['/', 'Registry'], ['/channels', 'Discussions']], route);
+      const current = [...nav.matchAll(/<a\b[^>]*aria-current="[^"]+"[^>]*>([^<]+)<\/a>/g)];
+      assert.deepEqual(current.map(m => m[1]), [route === '/channels' ? 'Discussions' : 'Registry'], route);
     }
   });
 
-  it('opens straight into threads in a channel, with a dismissible tip', () => {
-    for (const route of ROUTES.slice(0, 2)) {
-      const html = readDistHtml(route.file);
-      for (const marker of ['id="ws-thread-list"', 'data-thread-id="path-resolution-boundary"', 'id="thread-title"',
-        'id="diagram-svg"', 'data-node-id=', 'id="thread-reply-form"', 'Post reply', 'New thread', 'id="usage-tip"',
-        'id="dismiss-tip"', 'id="composer-edges"', 'id="copy-mermaid-btn"']) {
-        assert.ok(html.includes(marker), `${route.route} is missing ${marker}`);
-      }
-      assert.match(html, /<h2>Threads<\/h2>/);
-      assert.ok(html.includes(tipKey), 'the page hides a dismissed tip with the same storage key the script writes');
+  it('opens the same marketplace at / and /registry', () => {
+    const main = file => readDistHtml(file).match(/<main>[\s\S]*?<\/main>/)[0];
+    const home = main(ROUTES[0].file);
+    assert.ok(home.includes('id="registry-search"'), 'home must open Registry');
+    assert.ok(!home.includes('id="ws-thread-list"'));
+    assert.equal(home, main(ROUTES[2].file));
+  });
+
+  it('opens Discussions straight into threads in a channel, with a dismissible tip', () => {
+    const html = readDistHtml(ROUTES[1].file);
+    for (const marker of ['id="ws-thread-list"', 'data-thread-id="path-resolution-boundary"', 'id="thread-title"',
+      'id="diagram-svg"', 'data-node-id=', 'id="thread-reply-form"', 'Post reply', 'New thread', 'id="usage-tip"',
+      'id="dismiss-tip"', 'id="composer-edges"', 'id="copy-mermaid-btn"']) {
+      assert.ok(html.includes(marker), `/channels is missing ${marker}`);
     }
+    assert.match(html, /<h2>Threads<\/h2>/);
+    assert.ok(html.includes(tipKey), 'the page hides a dismissed tip with the same storage key the script writes');
   });
 
   it('includes a single passwordless identity dialog and a feature/bug dialog on every route', () => {
