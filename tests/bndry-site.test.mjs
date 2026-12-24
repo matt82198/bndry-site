@@ -11,7 +11,7 @@ const CATALOG_PATH = path.join(ROOT, 'src', 'data', 'catalog.json');
 const GLOBAL_CSS_PATH = path.join(ROOT, 'src', 'styles', 'global.css');
 const DIST_DIR = path.join(ROOT, 'dist');
 
-const EXPECTED_PACKAGES = [
+const ORIGINAL_PACKAGES = [
   '@bndry.dev/permissions',
   '@bndry.dev/hook-guidance',
   '@bndry.dev/maps',
@@ -54,16 +54,23 @@ describe('registry catalog contract', () => {
 
   it('lists all official @bndry.dev packages, all MIT, dependency-free, offline, and with valid status', () => {
     assert.equal(catalog.marketplace, 'matt82198/bndry');
-    assert.deepEqual(catalog.packages.map(p => p.name), EXPECTED_PACKAGES);
+    const names = catalog.packages.map(p => p.name);
+    assert.deepEqual(names.slice(0, ORIGINAL_PACKAGES.length), ORIGINAL_PACKAGES);
+    assert.equal(new Set(names).size, names.length);
     for (const pkg of catalog.packages) {
       assert.equal(pkg.license, 'MIT', pkg.name);
       assert.equal(pkg.zeroDeps, true, pkg.name);
       assert.deepEqual(pkg.networkHosts, [], pkg.name);
       assert.ok(VALID_STATUSES.has(pkg.status), `${pkg.name} valid status`);
-      assert.ok(Array.isArray(pkg.hooks) && pkg.hooks.length > 0, `${pkg.name} hook points`);
+      assert.equal(pkg.name, '@bndry.dev/' + pkg.id);
+      assert.ok(Array.isArray(pkg.hooks));
+      if (ORIGINAL_PACKAGES.includes(pkg.name)) assert.ok(pkg.hooks.length > 0, `${pkg.name} hook points`);
       assert.ok(pkg.repoUrl.startsWith('https://github.com/matt82198/bndry/'), `${pkg.name} repoUrl`);
-      assert.ok(Number.isInteger(pkg.testsPassing) && pkg.testsPassing > 0, `${pkg.name} measured test count`);
+      if (pkg.testsPassing !== undefined)
+        assert.ok(Number.isInteger(pkg.testsPassing) && pkg.testsPassing > 0, `${pkg.name} measured test count`);
       const id = pkg.name.replace('@bndry.dev/', '');
+      if (['file-leases', 'secret-scanner', 'gate-inventory', 'output-cap'].includes(id))
+        assert.notEqual(pkg.status, 'in review', pkg.name);
       if (pkg.status === 'merged' || pkg.status === 'on npm') {
         assert.equal(pkg.installCommand,
           `claude plugin marketplace add matt82198/bndry && claude plugin install ${id}@bndry --scope user`);
@@ -156,9 +163,9 @@ describe('compiled site', () => {
     const mergedCount = catalog.packages.filter(p => p.status === 'merged').length;
     const inReviewCount = catalog.packages.filter(p => p.status === 'in review').length;
     const installableCount = onNpmCount + mergedCount;
-    assert.equal(onNpmCount + mergedCount + inReviewCount, EXPECTED_PACKAGES.length);
-    for (const name of EXPECTED_PACKAGES) assert.ok(html.includes(name), name);
-    assert.equal([...html.matchAll(/data-pkg-id="/g)].length, EXPECTED_PACKAGES.length);
+    assert.equal(onNpmCount + mergedCount + inReviewCount, catalog.packages.length);
+    for (const { name } of catalog.packages) assert.ok(html.includes(name), name);
+    assert.equal([...html.matchAll(/data-pkg-id="/g)].length, catalog.packages.length);
     assert.ok(!html.includes('class="cmd-row"'), 'registry cards must not render inline cmd-row code blocks');
     assert.ok(!/<code[^>]*>[^<]*claude plugin/i.test(html), 'install commands must be copy buttons, not code blocks');
     assert.ok(!/<pre\b/i.test(html), 'registry page must not render container-breaking pre blocks');

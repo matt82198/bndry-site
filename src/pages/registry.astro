@@ -81,7 +81,7 @@ const settings = JSON.stringify({
           <div class="hook-chips">
             {pkg.hooks.map(hook => <span class="hook-chip">{hook}</span>)}
             {pkg.zeroDeps && <span class="hook-chip">zero-deps</span>}
-            <span class="hook-chip">{pkg.testsPassing} tests</span>
+            {Number.isInteger(pkg.testsPassing) && <span class="hook-chip">{pkg.testsPassing} tests</span>}
           </div>
           <div class="registry-card-actions">
             {pkg.installCommand && (

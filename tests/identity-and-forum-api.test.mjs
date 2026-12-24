@@ -400,9 +400,11 @@ test('GET /api/registry returns all official @bndry.dev packages and community s
   let api = await start(t, database);
   const initial = await api.get('/api/registry');
   assert.equal(initial.status, 200);
-  assert.equal(initial.body.packages.length, 12);
-  assert.deepEqual(
-    initial.body.packages.map(p => p.name).sort(),
+  const { packages } = JSON.parse(readFileSync(new URL('../src/data/catalog.json', import.meta.url)));
+  const names = initial.body.packages.map(p => p.name).sort();
+  assert.deepEqual(names, packages.map(p => p.name).sort());
+  assert.partialDeepStrictEqual(
+    names,
     [
       '@bndry.dev/claim-binding',
       '@bndry.dev/file-leases',
@@ -470,7 +472,7 @@ test('GET /api/registry returns all official @bndry.dev packages and community s
   api = await start(t, database);
   const reloaded = await api.get('/api/registry');
   assert.equal(reloaded.status, 200);
-  assert.equal(reloaded.body.packages.length, 13);
+  assert.equal(reloaded.body.packages.length, packages.length + 1);
   const community = reloaded.body.packages.find(p => p.name === '@acme/path-guard');
   assert.ok(community);
   assert.equal(community.author, '@robin');
