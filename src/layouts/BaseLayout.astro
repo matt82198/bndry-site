@@ -16,7 +16,6 @@ const {
   wide = false,
 } = Astro.props;
 
-const forum = activePath === '/' || activePath === '/channels';
 ---
 <!doctype html>
 <html lang="en">
@@ -37,8 +36,8 @@ const forum = activePath === '/' || activePath === '/channels';
           <span>bndry.dev</span>
         </a>
         <nav class="nav-links" aria-label="Primary">
-          <a href="/" aria-current={forum ? 'location' : undefined}>Channels</a>
-          <a href="/registry" aria-current={activePath === '/registry' ? 'page' : undefined}>Registry</a>
+          <a href="/" aria-current={activePath === '/registry' ? 'page' : undefined}>Registry</a>
+          <a href="/channels" aria-current={activePath === '/channels' ? 'location' : undefined}>Discussions</a>
         </nav>
         <div class="header-actions">
           <button type="button" class="btn sm" id="feedback-trigger" data-open="feedback">Feature / Bug</button>

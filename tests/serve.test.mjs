@@ -133,6 +133,19 @@ test('health returns 503 if the open database file becomes read-only', async t =
   }
 });
 
+test('legacy home discussion links keep the channel, thread and selected node', async t => {
+  const { database, start } = fixture(t);
+  const host = await start(database);
+  for (const query of ['?channel=general', '?thread=path-resolution-boundary&node=resolver']) {
+    const response = await fetch(host.origin + '/' + query, { redirect: 'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/channels' + query);
+  }
+  const home = await fetch(host.origin + '/?source=test', { redirect: 'manual' });
+  assert.equal(home.status, 200);
+  assert.equal(await home.text(), readFileSync(join(root, 'dist/index.html'), 'utf8'));
+});
+
 test('only built pages and assets are public', async t => {
   const { database, start } = fixture(t);
   const host = await start(database);

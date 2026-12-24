@@ -77,11 +77,11 @@ test('selecting a node shows only its replies and links to that pin, including f
   assert.deepEqual(svg.previewSelection(path, 'missing').replies, path.replies);
 });
 
-test('the compiled landing page opens a public channel with a live diagram and thread links', () => {
-  const home = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-  assert.match(home, /<a [^>]*href="\/channels\?thread=path-resolution-boundary"[^>]*data-thread-id="path-resolution-boundary"/);
-  assert.match(home, /<svg [^>]*id="diagram-svg"[^>]*>[\s\S]*?data-node-id="resolver"/);
-  assert.doesNotMatch(home, /data-thread-id="rollback-rehearsal-notes"/, 'private rooms never appear in the built page');
+test('the compiled Discussions page opens a public channel with a live diagram and thread links', () => {
+  const discussions = readFileSync(new URL('../dist/channels/index.html', import.meta.url), 'utf8');
+  assert.match(discussions, /<a [^>]*href="\/channels\?thread=path-resolution-boundary"[^>]*data-thread-id="path-resolution-boundary"/);
+  assert.match(discussions, /<svg [^>]*id="diagram-svg"[^>]*>[\s\S]*?data-node-id="resolver"/);
+  assert.doesNotMatch(discussions, /data-thread-id="rollback-rehearsal-notes"/, 'private rooms never appear in the built page');
 });
 
 test('every seeded reply points at a real node, and every thread uses a known tag', async () => {

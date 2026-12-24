@@ -199,7 +199,7 @@ async function init() {
   const id = params.has('thread') ? selected?.channel : params.get('channel') ?? channels[0]?.id;
   const channel = channels.find(c => c.id === id);
   if (!channel) {
-    if (location.pathname + location.search !== '/') location.replace('/');
+    if (location.search) location.replace('/channels');
     return;
   }
   const items = threads.filter(t => t.channel === id);
