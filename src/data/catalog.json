@@ -79,11 +79,11 @@
       "networkHosts": [],
       "testsPassing": 11,
       "role": "Guard",
-      "status": "in review",
-      "prNumber": 29,
+      "status": "merged",
       "hooks": ["PreToolUse", "tool.check"],
-      "repoUrl": "https://github.com/matt82198/bndry/pull/29",
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/file-leases",
       "summary": "Atomic filesystem file-path leases for parallel coding agents with host-independent path canonicalization, CLI, and fail-closed Edit/Write guard.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install file-leases@bndry --scope user",
       "testCommand": "node --test plugins/file-leases/file-leases.test.mjs && claude plugin validate plugins/file-leases"
     },
     {
@@ -143,11 +143,11 @@
       "networkHosts": [],
       "testsPassing": 7,
       "role": "Guard",
-      "status": "in review",
-      "prNumber": 33,
+      "status": "merged",
       "hooks": ["PreToolUse", "GitHook"],
-      "repoUrl": "https://github.com/matt82198/bndry/pull/33",
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/secret-scanner",
       "summary": "Fail-closed secret and credential scanner for Claude Code and git hooks scanning staged and committed git objects with masked-only output.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install secret-scanner@bndry --scope user",
       "testCommand": "node --test tests/secret-scanner.test.mjs && claude plugin validate plugins/secret-scanner"
     },
     {
@@ -159,11 +159,11 @@
       "networkHosts": [],
       "testsPassing": 13,
       "role": "Context",
-      "status": "in review",
-      "prNumber": 34,
+      "status": "merged",
       "hooks": ["PostToolUse", "PreToolUse"],
-      "repoUrl": "https://github.com/matt82198/bndry/pull/34",
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/output-cap",
       "summary": "Lossless PostToolUse shell output capping with SHA-256 verified disk archives, PreToolUse Read size guard, and deterministic session bucketing.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install output-cap@bndry --scope user",
       "testCommand": "node --test plugins/output-cap/output-cap.test.mjs && claude plugin validate plugins/output-cap"
     },
     {
@@ -175,11 +175,11 @@
       "networkHosts": [],
       "testsPassing": 12,
       "role": "Guard",
-      "status": "in review",
-      "prNumber": 35,
+      "status": "merged",
       "hooks": ["CLI", "CI"],
-      "repoUrl": "https://github.com/matt82198/bndry/pull/35",
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/gate-inventory",
       "summary": "Fail-closed dead-gate detector verifying configured gate scripts are wired to live CI, git hook, package script, or Claude Code hook invokers.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install gate-inventory@bndry --scope user",
       "testCommand": "node --test plugins/gate-inventory/gate-inventory.test.mjs && claude plugin validate plugins/gate-inventory"
     },
     {
@@ -197,6 +197,51 @@
       "repoUrl": "https://github.com/matt82198/bndry/pull/36",
       "summary": "Fail-closed test-runner isolation with throwaway HOME and git config, SHA-256 real-home tripwire, and git remote-refs tripwire.",
       "testCommand": "node --test plugins/test-isolation/test-isolation.test.mjs && claude plugin validate plugins/test-isolation"
+    },
+    {
+      "id": "lane-lifecycle",
+      "name": "@bndry.dev/lane-lifecycle",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "role": "Guard",
+      "status": "in review",
+      "prNumber": 46,
+      "hooks": ["tool.describe", "tool.check"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/46",
+      "summary": "Limits subagent usage, prevents stalled monitoring and checks for undelivered messages.",
+      "testCommand": "node --test plugins/lane-lifecycle/lane-lifecycle.test.mjs && claude plugin validate plugins/lane-lifecycle"
+    },
+    {
+      "id": "model-ladder",
+      "name": "@bndry.dev/model-ladder",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "role": "Workflow",
+      "status": "in review",
+      "prNumber": 47,
+      "hooks": ["tool.describe", "tool.check", "tool.call"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/47",
+      "summary": "Controls which model a subagent can use and when a failed task can move to a larger model.",
+      "testCommand": "node --test plugins/model-ladder/model-ladder.test.mjs && claude plugin validate plugins/model-ladder"
+    },
+    {
+      "id": "doctor",
+      "name": "@bndry.dev/doctor",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "role": "Context",
+      "status": "in review",
+      "prNumber": 49,
+      "hooks": ["tool.describe"],
+      "repoUrl": "https://github.com/matt82198/bndry/pull/49",
+      "summary": "Checks local plugin setup, Git hooks, runtime prerequisites and stale writer claims without modifying files.",
+      "testCommand": "node --test plugins/doctor/doctor.test.mjs && claude plugin validate plugins/doctor"
     }
   ]
 }

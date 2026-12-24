@@ -12,6 +12,14 @@ The official guardrails live in [matt82198/bndry](https://github.com/matt82198/b
 | `/channels` | Discussions by channel. Open a thread, pin replies to a boundary diagram, or export the diagram to Mermaid. Old home links with `?thread=` or `?channel=` redirect here and keep the query string. |
 | `GET /health` | Probes SQLite on every request. Returns 503 if the database is unwritable or locked. |
 
+## Keeping the Registry current
+
+Run `node scripts/sync-catalog.mjs --check` to compare the catalog with one commit of the public marketplace and the public npm registry. The daily **Registry audit** runs `--audit`, which also fails if any merged plugin is still waiting for its version on npm. Both commands leave the checkout untouched.
+
+Run `node scripts/sync-catalog.mjs` to update the catalog. Review the diff, add roles and hook labels for new plugins, and verify open PR links for entries still in review. The npm button appears only when the default install resolves to the declared version. A missing package or a different version keeps the marketplace install available. Registry errors stop the update.
+
+Build and test before opening a PR. For an outstanding release, check the package manifests and the [bndry release workflow](https://github.com/matt82198/bndry/blob/main/.github/workflows/publish.yml). After publication, sync again and verify the deployed homepage and `/api/registry`.
+
 ## Identity: no password
 
 Anyone can read, browse, and filter. To post a thread, submit a registry package, or file a feature request / bug report, claim a `@username` with an email and a phone number. There is no sign-in step and no password anywhere.
