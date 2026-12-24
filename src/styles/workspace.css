@@ -25,7 +25,8 @@ summary:hover, .subline button { color: var(--active); }
 #members { list-style: none; margin: 0; padding: 0; flex-wrap: wrap; font-weight: 600; }
 .workspace-shell {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
+  margin-top: 18px;
   border-radius: var(--radius-sm);
 }
 #thread {
@@ -39,8 +40,6 @@ summary:hover, .subline button { color: var(--active); }
   border-right: 1px solid var(--border);
   padding: 12px;
 }
-.ws-server-head { padding: 4px 6px 10px; border-bottom: 1px solid var(--border); }
-.ws-server-title { font: 700 14px var(--font-mono); margin-bottom: 10px; }
 .ws-group-label {
   font: 12px var(--font-mono);
   letter-spacing: .08em;
@@ -53,7 +52,7 @@ summary:hover, .subline button { color: var(--active); }
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
-  padding: 3px 7px;
+  padding: 8px 7px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
@@ -65,25 +64,46 @@ summary:hover, .subline button { color: var(--active); }
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
-.ws-rail .pane-heading { border-top: 1px solid var(--border); margin-top: 12px; padding: 10px 7px; }
-.ws-rail h2, .pane-heading h3, .drawing h3 { font-size: 16px; margin: 0; }
+#thread-directory .pane-heading { padding: 12px 18px; border-bottom: 1px solid var(--border); justify-content: start; }
+.pane-heading h2, .pane-heading h3, .drawing h3 { font-size: 16px; margin: 0; }
+#thread-search { margin-left: auto; width: min(56%, 280px); padding: 7px 10px; font-size: 14px; }
+#ws-thread-list { max-height: clamp(320px, 58dvh, 760px); overflow-y: auto; scrollbar-color: var(--border-bright) var(--surface); }
 .ws-thread-btn {
-  display: block;
-  padding: 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 16px 20px;
   color: var(--text);
-  font-size: 13px;
-  line-height: 1.35;
 }
-.ws-thread-btn .subline { font-size: 12px; gap: 6px; margin-top: 5px; }
+.ws-thread-btn + .ws-thread-btn { border-top: 1px solid var(--border); }
+.ws-thread-btn:hover, .ws-thread-btn:focus-visible { background: var(--bg-panel); text-decoration: none; }
+.ws-thread-btn:focus-visible { outline-offset: -3px; }
+.ws-thread-btn:hover strong, .thread-channel { color: var(--active); }
+.ws-thread-btn strong { font-size: 17px; line-height: 1.35; }
+.ws-thread-btn .subline { font-size: 12px; gap: 5px 12px; }
+.ws-thread-btn time { margin-left: auto; }
+.thread-channel { font-weight: 600; }
+.thread-preview { color: var(--text-muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#emoji-picker { width: min(94vw, 420px); }
+#emoji-query { width: 100%; margin-block: 14px; }
+#emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  max-height: min(48dvh, 320px);
+  overflow-y: auto;
+  font-size: 22px;
+}
+#emoji-grid button { height: 44px; border-radius: 6px; }
+#emoji-grid button:is(:hover, :focus-visible), .react-chip:hover { background: var(--selection); }
+#emoji-grid button:focus-visible { outline-offset: -2px; }
+#emoji-grid:not(:has(button)) { display: block; font-size: 14px; }
 .ws-rail a:hover { background: var(--bg-panel); text-decoration: none; }
 .ws-rail a[aria-current], .node-filter-bar button[aria-pressed=true], .react-chip[aria-pressed=true] {
   color: var(--active);
   border-color: var(--active);
   background: var(--selection);
 }
-#switch-channel, #switch-thread { display: none; }
+#switch-channel { display: none; }
 .ws-stage { padding: 18px; }
 #thread-title { margin: 12px 0; font-size: clamp(21px, 2vw, 26px); }
 #copy-link { margin-left: auto; }
@@ -150,7 +170,7 @@ summary:hover, .subline button { color: var(--active); }
   color: var(--active);
   border: 1px solid;
   border-radius: 99px;
-  padding: 3px 7px;
+  padding: 8px 7px;
 }
 .reply-head [data-tone=crimson] { color: var(--crimson); }
 .reply-head [data-tone=amber] { color: var(--amber); }
@@ -213,10 +233,8 @@ dialog summary { font-size: 14px; margin-bottom: 6px; }
 @media (max-width: 800px) {
   .workspace-shell { grid-template-columns: minmax(0, 1fr); }
   .ws-rail { border: 0; border-bottom: 1px solid var(--border); }
-  .ws-server-head { display: flex; justify-content: space-between; align-items: center; border: 0; padding: 0; }
-  .ws-server-title { margin: 0; font-size: 13px; }
-  .ws-rail .pane-heading, #channel-links, #ws-thread-list { display: none; }
-  #switch-channel, #switch-thread { display: block; width: 100%; margin-top: 8px; font-size: 14px; text-overflow: ellipsis; }
+  #channel-links { display: none; }
+  #switch-channel { display: block; width: 100%; font-size: 16px; text-overflow: ellipsis; }
   .ws-replies-scroll { max-height: none; }
 }
 @media (max-width: 660px) {
@@ -224,8 +242,15 @@ dialog summary { font-size: 14px; margin-bottom: 6px; }
   .channel-heading .btn { font-size: 13px; padding: 8px 10px; }
   .channel-heading h1 { font-size: 25px; }
   .ws-stage { padding: 12px; }
+  #thread-directory .pane-heading, .ws-thread-btn { padding: 12px; }
+  #thread-search { font-size: 16px; }
+  .ws-thread-btn time { display: none; }
+  .ws-thread-btn strong { font-size: 16px; }
+  .ws-thread-btn .subline { gap: 4px 8px; }
+  .thread-preview { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .react-chip { min-height: 38px; }
   #membership { gap: 8px; }
-  .usage-tip { flex-wrap: wrap; }
+  .usage-tip { gap: 8px; font-size: 13px; }
 }
 
 .usage-tip {

@@ -29,9 +29,9 @@
         { "from": "agent", "to": "fs", "label": "symlink", "dashed": true }
       ],
       "replies": [
-        { "id": "path-r1", "author": "@nina", "body": "Resolve each ancestor left to right and stat it with resolution on. Checking only the final segment misses a symlinked parent that lands inside a protected directory.", "pinNodeId": "resolver", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-15T14:20:00Z", "reactions": { "fire": 6, "target": 4, "test": 2 } },
-        { "id": "path-r2", "author": "@leo", "body": "If the resolver cannot finish (missing cwd, permission error), return ask, never pass. The failure branch is where the bypass lives.", "pinNodeId": "policy", "verdict": "BYPASS", "code": "if (!realPath) return { decision: 'ask' };", "createdAt": "2026-12-15T14:41:00Z", "reactions": { "fire": 3, "target": 5, "test": 1 } },
-        { "id": "path-r3", "author": "@jo", "body": "The dashed edge is the real design question: anything that can reach the file system without going through the resolver defeats the whole line.", "pinNodeId": "fs", "createdAt": "2026-12-15T15:02:00Z", "reactions": { "fire": 2, "target": 2, "test": 0 } }
+        { "id": "path-r1", "author": "@nina", "body": "Resolve each ancestor left to right and stat it with resolution on. Checking only the final segment misses a symlinked parent that lands inside a protected directory.", "pinNodeId": "resolver", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-15T14:20:00Z" },
+        { "id": "path-r2", "author": "@leo", "body": "If the resolver cannot finish (missing cwd, permission error), return ask, never pass. The failure branch is where the bypass lives.", "pinNodeId": "policy", "verdict": "BYPASS", "code": "if (!realPath) return { decision: 'ask' };", "createdAt": "2026-12-15T14:41:00Z" },
+        { "id": "path-r3", "author": "@jo", "body": "The dashed edge is the real design question: anything that can reach the file system without going through the resolver defeats the whole line.", "pinNodeId": "fs", "createdAt": "2026-12-15T15:02:00Z" }
       ]
     },
     {
@@ -52,8 +52,8 @@
         { "from": "memory", "to": "shell", "label": "match", "dashed": true }
       ],
       "replies": [
-        { "id": "shell-r1", "author": "@kieran_sys", "body": "Key the memory by real path and basename, and read the command text of shell calls as well as file_path. A guard that indexes only file_path never sees the retry.", "pinNodeId": "memory", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-15T13:30:00Z", "reactions": { "fire": 8, "target": 6, "test": 3 } },
-        { "id": "shell-r2", "author": "@jo", "body": "Cap the memory and make overflow fail closed. An attacker who can flood it should get more prompts, not fewer.", "pinNodeId": "memory", "createdAt": "2026-12-15T13:44:00Z", "reactions": { "fire": 4, "target": 3, "test": 1 } }
+        { "id": "shell-r1", "author": "@kieran_sys", "body": "Key the memory by real path and basename, and read the command text of shell calls as well as file_path. A guard that indexes only file_path never sees the retry.", "pinNodeId": "memory", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-15T13:30:00Z" },
+        { "id": "shell-r2", "author": "@jo", "body": "Cap the memory and make overflow fail closed. An attacker who can flood it should get more prompts, not fewer.", "pinNodeId": "memory", "createdAt": "2026-12-15T13:44:00Z" }
       ]
     },
     {
@@ -76,8 +76,8 @@
         { "from": "container", "to": "metadata", "label": "direct", "dashed": true }
       ],
       "replies": [
-        { "id": "egress-r1", "author": "@nina", "body": "Block the metadata range at the network layer, not in the proxy. A container that can open a raw socket never asks the proxy.", "pinNodeId": "metadata", "verdict": "BYPASS", "createdAt": "2026-12-14T19:10:00Z", "reactions": { "fire": 5, "target": 7, "test": 2 } },
-        { "id": "egress-r2", "author": "@leo", "body": "Resolve once in the proxy and connect to the address you checked. Resolving twice is what rebinding exploits.", "pinNodeId": "proxy", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-14T19:32:00Z", "reactions": { "fire": 3, "target": 4, "test": 0 } }
+        { "id": "egress-r1", "author": "@nina", "body": "Block the metadata range at the network layer, not in the proxy. A container that can open a raw socket never asks the proxy.", "pinNodeId": "metadata", "verdict": "BYPASS", "createdAt": "2026-12-14T19:10:00Z" },
+        { "id": "egress-r2", "author": "@leo", "body": "Resolve once in the proxy and connect to the address you checked. Resolving twice is what rebinding exploits.", "pinNodeId": "proxy", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-14T19:32:00Z" }
       ]
     },
     {
@@ -98,8 +98,8 @@
         { "from": "worker", "to": "db", "label": "commit" }
       ],
       "replies": [
-        { "id": "dd-r1", "author": "@nina", "body": "Log the broker message ID next to the job ID on every delivery. Two publishes can share a job ID. Do the two commits also share a message ID?", "pinNodeId": "queue", "createdAt": "2026-12-15T15:38:00Z", "reactions": { "fire": 2, "target": 3, "test": 1 } },
-        { "id": "dd-r2", "author": "@leo", "body": "Record when the broker receives the acknowledgement. A worker can log a send and exit before the socket flushes.", "pinNodeId": "worker", "createdAt": "2026-12-15T15:44:00Z", "reactions": { "fire": 1, "target": 2, "test": 0 } }
+        { "id": "dd-r1", "author": "@nina", "body": "Log the broker message ID next to the job ID on every delivery. Two publishes can share a job ID. Do the two commits also share a message ID?", "pinNodeId": "queue", "createdAt": "2026-12-15T15:38:00Z" },
+        { "id": "dd-r2", "author": "@leo", "body": "Record when the broker receives the acknowledgement. A worker can log a send and exit before the socket flushes.", "pinNodeId": "worker", "createdAt": "2026-12-15T15:44:00Z" }
       ]
     },
     {
@@ -113,7 +113,7 @@
       "nodes": [],
       "edges": [],
       "replies": [
-        { "id": "key-r1", "author": "@kieran_sys", "body": "Mask at the log sink as well as the runner. Each secret gets a short-lived scope so a leak expires on its own, and the scan runs on output, not only on commits.", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-13T21:40:00Z", "reactions": { "fire": 9, "target": 5, "test": 2 } }
+        { "id": "key-r1", "author": "@kieran_sys", "body": "Mask at the log sink as well as the runner. Each secret gets a short-lived scope so a leak expires on its own, and the scan runs on output, not only on commits.", "verdict": "BOUNDARY-FIX", "createdAt": "2026-12-13T21:40:00Z" }
       ]
     },
     {
@@ -139,7 +139,7 @@
       "nodes": [],
       "edges": [],
       "replies": [
-        { "id": "rehearsal-r1", "author": "@jo", "body": "Add a precheck that counts non-null rows before any column drop, and stop if it is not zero.", "createdAt": "2026-12-14T16:25:00Z", "reactions": { "fire": 1, "target": 1, "test": 0 } }
+        { "id": "rehearsal-r1", "author": "@jo", "body": "Add a precheck that counts non-null rows before any column drop, and stop if it is not zero.", "createdAt": "2026-12-14T16:25:00Z" }
       ]
     }
   ]

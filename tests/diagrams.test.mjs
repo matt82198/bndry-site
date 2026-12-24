@@ -77,7 +77,7 @@ test('selecting a node shows only its replies and links to that pin, including f
   assert.deepEqual(svg.previewSelection(path, 'missing').replies, path.replies);
 });
 
-test('the compiled Discussions page opens a public channel with a live diagram and thread links', () => {
+test('the compiled Discussions page includes a public diagram and thread links', () => {
   const discussions = readFileSync(new URL('../dist/channels/index.html', import.meta.url), 'utf8');
   assert.match(discussions, /<a [^>]*href="\/channels\?thread=path-resolution-boundary"[^>]*data-thread-id="path-resolution-boundary"/);
   assert.match(discussions, /<svg [^>]*id="diagram-svg"[^>]*>[\s\S]*?data-node-id="resolver"/);

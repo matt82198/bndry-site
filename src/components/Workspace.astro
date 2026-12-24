@@ -12,20 +12,16 @@ const threads = seed.threads.filter(t => channels.some(c => c.id === t.channel))
   ...t,
   replies: t.replies.map(r => ({
     ...r,
-    reactions: r.reactions ?? {},
     verdictTone: r.verdict ? VERDICTS[r.verdict] : undefined,
     pinLabel: t.nodes.find(n => n.id === r.pinNodeId)?.label,
   })),
 }));
-const channel = channels[0];
-const items = threads.filter(t => t.channel === channel.id);
-const thread = items[0];
+const thread = threads.find(t => t.nodes.length) ?? threads[0];
+threads.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 ---
 <aside id="usage-tip" class="usage-tip" aria-label="How to use bndry">
   <p>
-    <strong>How this works.</strong> Pick a channel and open a thread. Start your own with <em>New thread</em>, and sketch
-    the boundary as <code>[Client] -&gt; [Gateway] : request</code> (<code>--&gt;</code> for an untrusted crossing) so replies
-    can pin to a node. Claim a <code>@username</code> to post. There is no password.
+    Open a thread to reply. Select a diagram node to see the replies pinned to it.
   </p>
   <button type="button" class="btn sm" id="dismiss-tip" aria-label="Dismiss tip">Dismiss</button>
 </aside>
@@ -33,13 +29,13 @@ const thread = items[0];
 
 <section id="workspace">
   <div class="channel-heading">
-    <h1 id="channel-name">#{channel.name}</h1>
+    <h1 id="channel-name">Discussions</h1>
     <div class="badge-row">
       <button type="button" class="btn" data-open="create">Create channel</button>
       <button type="button" class="btn primary" data-open="composer">New thread</button>
     </div>
   </div>
-  <p id="channel-topic" class="intro">{channel.topic}</p>
+  <p id="channel-topic" class="intro" hidden></p>
   <div id="membership" hidden>
     <strong>Private</strong>
     <span>Members</span>
@@ -48,19 +44,21 @@ const thread = items[0];
   </div>
   <div class="workspace-shell">
     <aside class="ws-rail">
-      <div class="ws-server-head">
-        <div class="ws-server-title">bndry // systems</div>
-      </div>
-      <nav id="channel-links" aria-label="Channels" set:html={channelList(channels, threads, channel)}></nav>
-      <select id="switch-channel" aria-label="Switch channel"></select>
-      <div class="pane-heading"><h2>Threads</h2><span id="thread-count">{items.length}</span></div>
-      <nav id="ws-thread-list" aria-label="Channel threads" set:html={threadList(items, thread)}></nav>
-      <select id="switch-thread" aria-label="Switch thread"></select>
+      <nav id="channel-links" aria-label="Channels" set:html={channelList(channels, threads, null)}></nav>
+      <select id="switch-channel" aria-label="Switch channel"><option>All threads</option></select>
     </aside>
-    <p id="no-threads" class="empty" hidden>No threads in this channel yet. Start the first one with New thread.</p>
-    <article id="thread">
+    <section id="thread-directory">
+      <div class="pane-heading">
+        <h2>Threads</h2><span id="thread-count" aria-live="polite">{threads.length}</span>
+        <input type="search" id="thread-search" aria-label="Search threads" placeholder="Search threads" />
+      </div>
+      <nav id="ws-thread-list" aria-label="Channel threads" tabindex="0" set:html={threadList(threads)}></nav>
+      <p id="no-threads" class="empty" hidden>No threads in this channel yet. Start the first one with New thread.</p>
+    </section>
+    <article id="thread" hidden>
       <div class="ws-stage">
         <div class="subline">
+          <a id="back-threads" href="/channels">← All threads</a>
           <span id="thread-meta" set:html={metadata(thread)}></span>
           <button type="button" id="copy-link" data-copy="" aria-live="polite">Copy link</button>
         </div>
@@ -113,9 +111,19 @@ const thread = items[0];
   </div>
 </section>
 
+<dialog id="emoji-picker" aria-labelledby="emoji-title">
+  <div class="pane-heading">
+    <h2 id="emoji-title">Add a reaction</h2>
+    <button type="button" class="btn sm" data-cancel>Close</button>
+  </div>
+  <input id="emoji-query" type="search" placeholder="Search or paste an emoji" aria-label="Search or paste an emoji" autofocus />
+  <div id="emoji-grid"></div>
+</dialog>
+
 <dialog id="composer" aria-labelledby="thread-form-title">
   <form id="diagram-composer-form">
     <h2 id="thread-form-title">New thread</h2>
+    <label id="choose-channel">Channel<select name="channelId" required></select></label>
     <label>Title<input name="title" maxlength="160" required autofocus placeholder="What boundary are you looking at?" /></label>
     <label>Tag<select name="tag">{THREAD_TAGS.map(tag => <option>{tag}</option>)}</select></label>
     <label>Details<textarea name="body" rows="5" maxlength="8000" required placeholder="What is on each side, what crosses, and what worries you?"></textarea></label>

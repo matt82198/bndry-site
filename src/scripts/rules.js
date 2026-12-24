@@ -1,7 +1,13 @@
 // Shared by the browser and the server so both enforce the same rules.
 export const THREAD_TAGS = Object.freeze(['Boundary', 'Failure Mode', 'Architecture', 'RFC', 'Incident']);
 export const VERDICTS = Object.freeze({ BYPASS: 'crimson', 'BOUNDARY-FIX': 'amber', BENCHMARK: 'cyan', VERIFIED: 'emerald' });
-export const REACTIONS = Object.freeze(['fire', 'target', 'test']);
+// Keep existing database keys and older clients compatible.
+const legacyEmoji = new Map([['fire', '🔥'], ['target', '🎯'], ['test', '🧪']]);
+export const reactionEmoji = key => legacyEmoji.get(key) ?? key;
+export function reactionKey(emoji) {
+  for (const [key, glyph] of legacyEmoji) if (emoji === glyph) return key;
+  return emoji;
+}
 
 export const REGISTRY_ROLES = Object.freeze(['Guard', 'Steer', 'Context', 'Workflow']);
 export const REGISTRY_LICENSES = Object.freeze(['MIT', 'Apache-2.0', 'BSD-3-Clause', 'ISC', 'MPL-2.0']);

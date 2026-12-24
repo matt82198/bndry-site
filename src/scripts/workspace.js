@@ -3,7 +3,7 @@ import { api, currentAccount, initAccount, requireAccount, setSiteStatus, submit
 import { diagram, mermaid, previewSelection } from './diagram.js';
 import { parseGraph, TEMPLATES } from './composer.js';
 import {
-  nodeFilters, channelList, threadList, channelUrl, threadUrl, answers, byline, metadata, reactionLabel,
+  nodeFilters, channelList, threadList, channelUrl, threadUrl, answers, byline, metadata, reactionButtons,
 } from './discussion.js';
 import { VERDICTS } from './rules.js';
 import { wireTip } from './tip.js';
@@ -12,7 +12,7 @@ const $ = selector => document.querySelector(selector);
 const status = setSiteStatus;
 const submit = submitForm;
 
-initAccount();
+const { openDialog } = initAccount();
 
 // The tip stays hidden once dismissed. The inline script in the page hides it before paint.
 try { wireTip($('#usage-tip'), $('#dismiss-tip'), localStorage); }
@@ -23,13 +23,13 @@ function offline() {
   const channels = seed.channels.filter(c => c.visibility === 'public');
   const threads = seed.threads.filter(t => channels.some(c => c.id === t.channel)).map(t => ({
     ...t,
-    summary: t.summary,
     replies: t.replies.map(r => ({
-      ...r, reactions: { fire: 0, target: 0, test: 0, ...r.reactions }, reacted: {},
+      ...r, reactions: {}, reacted: {},
       verdictTone: r.verdict ? VERDICTS[r.verdict] : undefined,
       pinLabel: t.nodes.find(n => n.id === r.pinNodeId)?.label,
     })),
   }));
+  threads.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { currentUser: null, channels, threads };
 }
 
@@ -53,7 +53,7 @@ function drawGraph(canvas, thread, prefix) {
   canvas.innerHTML = diagram(thread, compact, prefix);
 }
 
-function initComposer(channelId) {
+function initComposer() {
   const form = $('#diagram-composer-form');
   const edges = $('#composer-edges');
   const preview = $('#composer-preview');
@@ -91,7 +91,7 @@ function initComposer(channelId) {
     error.textContent = '';
   });
   submit('#diagram-composer-form', async fields => {
-    const created = await api('/api/threads', { channelId, ...fields });
+    const created = await api('/api/threads', fields);
     location.assign(threadUrl(created.id));
   });
 }
@@ -195,33 +195,60 @@ function initAnswers(thread, onNodeChange) {
 async function init() {
   const state = await load();
   const { channels, threads } = state;
-  const selected = threads.find(t => t.id === params.get('thread'));
-  const id = params.has('thread') ? selected?.channel : params.get('channel') ?? channels[0]?.id;
+  const thread = threads.find(t => t.id === params.get('thread'));
+  const id = thread?.channel ?? params.get('channel');
   const channel = channels.find(c => c.id === id);
-  if (!channel) {
-    if (location.search) location.replace('/channels');
+  if ((params.has('thread') && !thread) || (id !== null && !channel)) {
+    location.replace('/channels');
     return;
   }
-  const items = threads.filter(t => t.channel === id);
-  const thread = selected || items[0];
-  $('#channel-name').textContent = '#' + channel.name;
-  $('#channel-topic').textContent = channel.topic;
-  document.title = (thread ? thread.title + ' | ' : '') + '#' + channel.name + ' | bndry.dev';
+  const items = channel ? threads.filter(t => t.channel === id) : threads;
+  if (channel) {
+    $('#channel-name').textContent = '#' + channel.name;
+    $('#channel-topic').textContent = channel.topic;
+    $('#channel-topic').hidden = false;
+    document.title = (thread ? thread.title + ' | ' : '') + '#' + channel.name + ' | bndry.dev';
+  }
   $('#channel-links').innerHTML = channelList(channels, threads, channel);
   const rooms = $('#switch-channel');
-  rooms.replaceChildren(...channels.map(c =>
-    new Option('#' + c.name + (c.visibility === 'private' ? ' (private)' : ''), c.id)));
-  rooms.value = id;
-  rooms.addEventListener('change', () => location.assign(channelUrl(rooms.value)));
-  $('#ws-thread-list').innerHTML = threadList(items, thread);
-  $('#thread-count').textContent = items.length;
-  const menu = $('#switch-thread');
-  menu.replaceChildren(...items.map((t, i) => new Option((i + 1) + '. ' + t.title, t.id)));
-  menu.hidden = !thread;
-  if (thread) menu.value = thread.id;
-  menu.addEventListener('change', () => location.assign(threadUrl(menu.value)));
+  const options = () => channels.map(c =>
+    new Option('#' + c.name + (c.visibility === 'private' ? ' (private)' : ''), c.id, c.id === id, c.id === id));
+  rooms.replaceChildren(new Option('All threads', ''), ...options());
+  rooms.value = id ?? '';
+  rooms.addEventListener('change', () => location.assign(rooms.value ? channelUrl(rooms.value) : '/channels'));
+  $('#choose-channel select').replaceChildren(new Option('Choose a channel', ''), ...options());
+  $('#choose-channel').hidden = Boolean(channel);
+  $('#thread-directory').hidden = Boolean(thread);
+  $('#thread').hidden = !thread;
+  if (!thread) {
+    const search = $('#thread-search');
+    const list = $('#ws-thread-list');
+    const empty = $('#no-threads');
+    function showThreads() {
+      const query = search.value.trim().toLowerCase();
+      const shown = items.filter(t => [t.title, t.summary, t.author, '#' + t.channel, t.tag,
+        ...t.nodes.map(n => n.label), ...t.replies.map(r => r.body)]
+        .some(field => field.toLowerCase().includes(query)));
+      list.innerHTML = threadList(shown);
+      list.scrollTop = 0;
+      $('#thread-count').textContent = shown.length;
+      empty.hidden = Boolean(shown.length);
+      empty.textContent = query ? 'No matching threads. Try another search.' : 'No threads yet. Start one with New thread.';
+    }
+    // Keep the search and reading position on this history entry only.
+    const saved = history.state?.directory;
+    search.value = saved?.query ?? '';
+    search.addEventListener('input', showThreads);
+    list.addEventListener('click', event => {
+      if (event.target.closest('a')) {
+        history.replaceState({ directory: { query: search.value, top: list.scrollTop } }, '');
+      }
+    });
+    showThreads();
+    list.scrollTop = saved?.top ?? 0;
+  }
 
-  if (channel.visibility === 'private') {
+  if (channel?.visibility === 'private') {
     $('#membership').hidden = false;
     const renderMembers = members => {
       $('#members').replaceChildren(...members.map(name => {
@@ -243,10 +270,8 @@ async function init() {
     location.assign(channelUrl(created.id));
   });
 
-  $('#thread-form-title').textContent = 'New thread in #' + channel.name;
-  initComposer(id);
-  $('#thread').hidden = !thread;
-  $('#no-threads').hidden = Boolean(thread);
+  if (channel) $('#thread-form-title').textContent = 'New thread in #' + channel.name;
+  initComposer();
   if (!thread) return;
 
   $('#thread-title').textContent = thread.title;
@@ -260,7 +285,6 @@ async function init() {
     const refreshed = await api('/api/forum');
     Object.assign(thread, refreshed.threads.find(t => t.id === thread.id));
     $('#thread-meta').innerHTML = metadata(thread);
-    $('#ws-thread-list').innerHTML = threadList(refreshed.threads.filter(t => t.channel === id), thread);
   }
 
   submit('#thread-reply-form', async ({ body, pin, verdict, code }, output) => {
@@ -278,24 +302,74 @@ async function init() {
     list.scrollTop = list.scrollHeight;
   });
 
-  $('#thread-replies-list').addEventListener('click', async event => {
-    const button = event.target.closest('[data-react]');
-    if (!button) return;
-    const output = $('#thread-reply-form output');
+  const picker = $('#emoji-picker');
+  const query = $('#emoji-query');
+  const grid = $('#emoji-grid');
+  let target;
+  let emojis;
+  function showEmoji() {
+    const term = query.value.trim().toLowerCase();
+    const matches = emojis.filter(([glyph, data]) => glyph === term || data.name.toLowerCase().includes(term));
+    if (!matches.length && term.length <= 32 && /\p{Extended_Pictographic}/u.test(term)) {
+      const segments = [...new Intl.Segmenter().segment(term)];
+      if (segments.length === 1) matches.push([term, { name: term }]);
+    }
+    grid.replaceChildren(...matches.map(([glyph, data]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = glyph;
+      button.title = data.name;
+      button.setAttribute('aria-label', data.name);
+      return button;
+    }));
+    if (!matches.length) grid.textContent = 'No matching emoji.';
+    grid.scrollTop = 0;
+  }
+  query.addEventListener('input', () => { if (emojis) showEmoji(); });
+  grid.addEventListener('click', event => {
+    const choice = event.target.closest('button');
+    if (!choice) return;
+    picker.close();
+    vote(target, choice.textContent);
+  });
+
+  async function vote(button, key) {
     if (!currentAccount()) {
-      requireAccount(button, () => button.click());
+      requireAccount(button, () => vote(button, key));
       return;
     }
+    const row = button.closest('.reply-reactions');
+    if (!row || row.hasAttribute('aria-busy')) return;
+    row.setAttribute('aria-busy', 'true');
+    const output = $('#thread-reply-form output');
     try {
-      const replyId = button.closest('[data-reply-id]').dataset.replyId;
-      const result = await api('/api/reactions', { threadId: thread.id, replyId, key: button.dataset.react });
+      const replyId = row.closest('[data-reply-id]').dataset.replyId;
+      const result = await api('/api/reactions', { threadId: thread.id, replyId, key });
       const reply = thread.replies.find(r => r.id === replyId);
       Object.assign(reply, { reactions: result.reactions, reacted: result.reacted });
-      button.setAttribute('aria-pressed', String(result.pressed));
-      button.textContent = reactionLabel(reply, button.dataset.react);
+      row.innerHTML = reactionButtons(reply);
+      row.querySelector('[data-add-reaction]').focus({ preventScroll: true });
       output.textContent = '';
     } catch (error) {
       output.textContent = error.message;
+    } finally {
+      row.removeAttribute('aria-busy');
+    }
+  }
+
+  $('#thread-replies-list').addEventListener('click', async event => {
+    const button = event.target.closest('[data-react], [data-add-reaction]');
+    if (!button) return;
+    if (button.dataset.react) return vote(button, button.dataset.react);
+    target = button;
+    query.value = '';
+    openDialog(picker, button);
+    if (!emojis) grid.textContent = 'Loading emoji…';
+    try {
+      emojis ??= Object.entries((await import('unicode-emoji-json/data-by-emoji.json')).default);
+      showEmoji();
+    } catch {
+      grid.textContent = 'Could not load emoji. Close and try again.';
     }
   });
 }
