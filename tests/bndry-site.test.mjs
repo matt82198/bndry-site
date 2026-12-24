@@ -117,13 +117,21 @@ describe('compiled site', () => {
     assert.equal(home, main(ROUTES[2].file));
   });
 
-  it('opens Discussions straight into threads in a channel, with a dismissible tip', () => {
+  it('opens Discussions with links to all public threads, with a dismissible tip', () => {
     const html = readDistHtml(ROUTES[1].file);
     for (const marker of ['id="ws-thread-list"', 'data-thread-id="path-resolution-boundary"', 'id="thread-title"',
       'id="diagram-svg"', 'data-node-id=', 'id="thread-reply-form"', 'Post reply', 'New thread', 'id="usage-tip"',
       'id="dismiss-tip"', 'id="composer-edges"', 'id="copy-mermaid-btn"']) {
       assert.ok(html.includes(marker), `/channels is missing ${marker}`);
     }
+    const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/threads.json')));
+    const list = html.match(/<nav id="ws-thread-list"[^>]*>([\s\S]*?)<\/nav>/)[1];
+    for (const t of seed.threads) {
+      const visible = seed.channels.find(c => c.id === t.channel).visibility === 'public';
+      assert.equal(list.includes('href="/channels?thread=' + t.id + '"'), visible, t.title);
+    }
+    assert.match(html, /<article id="thread" hidden/);
+    assert.ok(!html.includes('id="switch-thread"'));
     assert.match(html, /<h2>Threads<\/h2>/);
     assert.ok(html.includes(tipKey), 'the page hides a dismissed tip with the same storage key the script writes');
   });

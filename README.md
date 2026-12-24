@@ -9,7 +9,7 @@ The official guardrails live in [matt82198/bndry](https://github.com/matt82198/b
 | Route | What it is |
 |---|---|
 | `/` and `/registry` | Registry opens by default. Search official `@bndry.dev/*` packages and community submissions, copy install commands and managed settings, or submit feedback. `/guardrails` redirects to `/registry`. |
-| `/channels` | Discussions by channel. Open a thread, pin replies to a boundary diagram, or export the diagram to Mermaid. Old home links with `?thread=` or `?channel=` redirect here and keep the query string. |
+| `/channels` | Browse and search threads across visible channels or filter by channel. Open a question to reply, react with an emoji, or select a diagram node. Only user votes count. Old home links with `?thread=` or `?channel=` redirect here and keep the query string. |
 | `GET /health` | Probes SQLite on every request. Returns 503 if the database is unwritable or locked. |
 
 ## Identity: no password
@@ -57,3 +57,7 @@ npm start       # serves dist/ and the API on PORT (default 8080)
 ## License
 
 The site and the official packages are free to use. Every official package is MIT.
+
+## Emoji data
+
+The picker loads [unicode-emoji-json](./public/unicode-emoji-json-LICENSE.txt) data from the site when opened. No external requests are needed.

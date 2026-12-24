@@ -1,3 +1,4 @@
+import { reactionEmoji } from './rules.js';
 import { escapeText as esc, icon } from './diagram.js';
 
 export const channelUrl = id => '/channels?channel=' + encodeURIComponent(id);
@@ -12,10 +13,12 @@ export function channelList(channels, threads, current) {
     ['Channels', channels.filter(c => c.visibility === 'public')],
     ['Private', channels.filter(c => c.visibility === 'private')],
   ];
-  return groups.filter(([, rooms]) => rooms.length).map(([title, rooms]) => `
+  const all = `<a class="ws-ch-btn" href="/channels" ${current ? '' : 'aria-current="location"'}>
+    <span class="ws-ch-hash">#</span><span>All threads</span><span class="ws-ch-count">${threads.length}</span></a>`;
+  return all + groups.filter(([, rooms]) => rooms.length).map(([title, rooms]) => `
     <div class="ws-group-label">${title}</div>
     ${rooms.map(c => `<a class="ws-ch-btn" href="${channelUrl(c.id)}" data-channel="${esc(c.id)}"
-      ${c.id === current.id ? 'aria-current="location"' : ''}>
+      ${c.id === current?.id ? 'aria-current="location"' : ''}>
       <span class="ws-ch-hash">${c.visibility === 'private' ? icon('lock', 14) : '#'}</span>
       <span class="ws-ch-name">${esc(c.name)}</span>
       <span class="ws-ch-count" data-channel-count="${esc(c.id)}">${threads.filter(t => t.channel === c.id).length}</span>
@@ -27,11 +30,13 @@ export function metadata(t) {
   return `<span class="tagchip">${esc(t.tag)}</span><span>${count} ${count === 1 ? 'reply' : 'replies'}</span>`;
 }
 
-export function threadList(threads, current) {
+export function threadList(threads) {
   return threads.map(t => `
-    <a class="ws-thread-btn" href="${threadUrl(t.id)}" data-thread-id="${esc(t.id)}" ${t.id === current?.id ? 'aria-current="page"' : ''}>
+    <a class="ws-thread-btn" href="${threadUrl(t.id)}" data-thread-id="${esc(t.id)}">
+      <span class="subline"><span class="thread-channel">#${esc(t.channel)}</span>${metadata(t)}
+        <span>${esc(t.author)}</span><time>${when(t.createdAt)}</time></span>
       <strong>${esc(t.title)}</strong>
-      <span class="subline">${metadata(t)}<span>${esc(t.author)}</span></span>
+      <span class="thread-preview">${esc(t.summary)}</span>
     </a>`).join('');
 }
 
@@ -42,10 +47,11 @@ export function byline(post) {
     <span class="reply-role">${esc(when(post.createdAt))}</span></span>`;
 }
 
-const reactions = { fire: '🔥', target: '🎯', test: '🧪' };
-
-export function reactionLabel(reply, key) {
-  return reactions[key] + ' ' + (reply.reactions?.[key] ?? 0);
+export function reactionButtons(reply) {
+  const chips = Object.entries(reply.reactions ?? {}).filter(([, n]) => n > 0).map(([key, n]) =>
+    `<button type="button" class="react-chip" data-react="${esc(key)}"
+      aria-pressed="${Boolean(reply.reacted?.[key])}">${esc(reactionEmoji(key))} ${n}</button>`);
+  return chips.join('') + '<button type="button" class="react-chip" data-add-reaction aria-haspopup="dialog">+ React</button>';
 }
 
 export function answers(replies, nodes) {
@@ -60,10 +66,7 @@ export function answers(replies, nodes) {
       ${pin ? `<button type="button" class="pin-badge" data-jump-node="${esc(pin.id)}">↗ ${esc(pin.label)}</button>` : ''}
       <p class="reply-body">${esc(r.body)}</p>
       ${r.code ? `<pre class="reply-code"><code>${esc(r.code)}</code></pre>` : ''}
-      <div class="reply-reactions">
-        ${Object.keys(reactions).map(key => `<button type="button" class="react-chip"
-          data-react="${key}" aria-pressed="${Boolean(r.reacted?.[key])}">${esc(reactionLabel(r, key))}</button>`).join('')}
-      </div>
+      <div class="reply-reactions">${reactionButtons(r)}</div>
     </article>`;
   }).join('');
 }

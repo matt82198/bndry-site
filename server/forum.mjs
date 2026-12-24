@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseGraph } from '../src/scripts/composer.js';
 import { normalizeEmail, normalizePhone, normalizeUsername, validateRegistration } from '../src/scripts/identity.js';
-import { REACTIONS, THREAD_TAGS, VERDICTS, validateFeedback, validateRegistrySubmission } from '../src/scripts/rules.js';
+import { reactionEmoji, reactionKey, THREAD_TAGS, VERDICTS, validateFeedback, validateRegistrySubmission } from '../src/scripts/rules.js';
 
 const seed = JSON.parse(readFileSync(new URL('../src/data/threads.json', import.meta.url), 'utf8'));
 const catalog = JSON.parse(readFileSync(new URL('../src/data/catalog.json', import.meta.url), 'utf8'));
@@ -93,7 +93,7 @@ function open(database) {
         JSON.stringify(t.nodes ?? []), JSON.stringify(t.edges ?? []));
       for (const r of t.replies) {
         addReply.run(r.id, t.id, r.author, r.body, r.pinNodeId ?? null, r.verdict ?? null, r.code ?? null,
-          r.createdAt, JSON.stringify(r.reactions ?? {}));
+          r.createdAt, '{}');
       }
     }
     return {
@@ -202,14 +202,14 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     return found;
   }
 
-  function counts(s, reply, username, rows) {
+  function counts(reply, username, rows) {
     const reactions = {};
     const reacted = {};
-    const base = JSON.parse(reply.base);
-    for (const key of REACTIONS) {
-      const mine = rows.filter(r => r.reply === reply.id && r.key === key);
-      reactions[key] = (base[key] ?? 0) + mine.length;
-      reacted[key] = Boolean(username) && mine.some(r => r.username === username);
+    // Old seed totals in replies.base are not votes. Only count rows from users.
+    for (const row of rows) {
+      if (row.reply !== reply.id) continue;
+      reactions[row.key] = (reactions[row.key] ?? 0) + 1;
+      reacted[row.key] = Boolean(reacted[row.key] || row.username === username);
     }
     return { reactions, reacted };
   }
@@ -218,7 +218,7 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     const pin = nodes.find(n => n.id === reply.pin_node);
     const out = {
       id: reply.id, author: reply.author, body: reply.body, createdAt: reply.created_at,
-      ...counts(s, reply, username, rows),
+      ...counts(reply, username, rows),
     };
     if (pin) Object.assign(out, { pinNodeId: pin.id, pinLabel: pin.label });
     if (reply.verdict) Object.assign(out, { verdict: reply.verdict, verdictTone: VERDICTS[reply.verdict] });
@@ -343,12 +343,16 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     const thread = threadFor(s, input.threadId, user.username);
     const reply = s.replies.all().find(r => r.id === input.replyId && r.thread_id === thread.id);
     if (!reply) throw new HttpError(404, 'Reply unavailable.');
-    if (!REACTIONS.includes(input.key)) throw new HttpError(400, 'Choose a reaction.');
-    const had = Boolean(s.hasReaction.get(reply.id, user.username, input.key));
-    if (had) s.removeReaction.run(reply.id, user.username, input.key);
-    else s.addReaction.run(reply.id, user.username, input.key);
+    const emoji = reactionEmoji(input.key);
+    if (typeof emoji !== 'string' || emoji.length > 32 || !/^\p{RGI_Emoji}$/v.test(emoji)) {
+      throw new HttpError(400, 'Choose one emoji.');
+    }
+    const key = reactionKey(emoji);
+    const had = Boolean(s.hasReaction.get(reply.id, user.username, key));
+    if (had) s.removeReaction.run(reply.id, user.username, key);
+    else s.addReaction.run(reply.id, user.username, key);
     const rows = s.reactions.all();
-    return { pressed: !had, ...counts(s, reply, user.username, rows) };
+    return { pressed: !had, ...counts(reply, user.username, rows) };
   }
 
   function shapeRegistryRow(row) {

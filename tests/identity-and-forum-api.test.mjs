@@ -221,7 +221,7 @@ test('channels, threads, replies and reactions survive a restart, and private ro
 
   const on = await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key: 'fire' });
   assert.equal(on.body.pressed, true);
-  assert.equal(on.body.reactions.fire, 7, 'the seeded 6 plus one');
+  assert.equal(on.body.reactions.fire, 1, 'only real reactions count');
   assert.equal(on.body.reacted.fire, true);
   assert.equal((await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key: 'bogus' })).status, 400);
   assert.equal((await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'dd-r1', key: 'fire' })).status, 404);
@@ -240,12 +240,12 @@ test('channels, threads, replies and reactions survive a restart, and private ro
   const room = afterRobin.threads.find(t => t.id === plain.body.id);
   assert.deepEqual(room.replies.map(r => r.author), ['@sam']);
   const seeded = afterRobin.threads.find(t => t.id === 'path-resolution-boundary').replies.find(r => r.id === 'path-r1');
-  assert.equal(seeded.reactions.fire, 7);
+  assert.equal(seeded.reactions.fire, 1);
   assert.equal(seeded.reacted.fire, true);
   assert.equal(afterSam.threads.find(t => t.id === 'path-resolution-boundary').replies[0].reacted.fire, false);
   const off = await api.post('/api/reactions', { userId: robinId.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key: 'fire' });
   assert.equal(off.body.pressed, false);
-  assert.equal(off.body.reactions.fire, 6);
+  assert.equal(off.body.reactions.fire ?? 0, 0);
   assert.deepEqual((await api.join(robin)).id, robinId.id, 'the account survives too');
 });
 
@@ -526,4 +526,20 @@ test('POST and GET /api/feedback accept feature requests and bug reports, persis
 
   const reg = await api.get('/api/registry');
   assert.equal(reg.body.feedback.length, 2);
+});
+
+test('reactions accept one emoji, preserve real votes across restarts and merge legacy keys', async t => {
+  const database = scratch(t);
+  let api = await start(t, database);
+  const user = await api.join(robin);
+  const vote = key => api.post('/api/reactions', { userId: user.id, threadId: 'path-resolution-boundary', replyId: 'path-r1', key });
+  const reply = async () => (await api.forum(user)).threads.find(t => t.id === 'path-resolution-boundary').replies[0];
+  assert.deepEqual((await reply()).reactions, {});
+  for (const key of ['👍🏽', '🧑‍💻', '🇺🇦', '🔥']) assert.equal((await vote(key)).status, 200);
+  for (const key of ['text', '👍👍', '<b>', 'constructor', 42, ['🚀']]) assert.equal((await vote(key)).status, 400);
+  await api.stop();
+  api = await start(t, database);
+  assert.equal((await reply()).reacted['👍🏽'], true);
+  assert.equal((await vote('fire')).body.pressed, false);
+  assert.deepEqual((await reply()).reactions, { '👍🏽': 1, '🧑‍💻': 1, '🇺🇦': 1 });
 });
