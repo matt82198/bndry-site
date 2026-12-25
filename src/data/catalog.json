@@ -221,11 +221,11 @@
       "zeroDeps": true,
       "networkHosts": [],
       "role": "Workflow",
-      "status": "in review",
-      "prNumber": 47,
+      "status": "merged",
       "hooks": ["tool.describe", "tool.check", "tool.call"],
-      "repoUrl": "https://github.com/matt82198/bndry/pull/47",
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/model-ladder",
       "summary": "Controls which model a subagent can use and when a failed task can move to a larger model.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install model-ladder@bndry --scope user",
       "testCommand": "node --test plugins/model-ladder/model-ladder.test.mjs && claude plugin validate plugins/model-ladder"
     },
     {
