@@ -15,5 +15,11 @@
   },
   "devDependencies": {
     "unicode-emoji-json": "0.9.0"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    }
   }
 }
