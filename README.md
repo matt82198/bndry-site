@@ -58,6 +58,8 @@ npm test        # node --test across tests/
 npm start       # serves dist/ and the API on PORT (default 8080)
 ```
 
+The `svgo` overrides keep Astro 7 on patched CSS selector and DOM packages. When SVGO supports those versions directly, remove the overrides, regenerate the lockfile and run `npm ci`, `npm audit`, the build and the tests. The SVG test checks that selectors still style the intended paths.
+
 ## Hosting
 
 `fly.toml` names the app `bndry` and mounts volume `bndry_data` at `/app/data` in `iad` with `BNDRY_TRUST_PROXY=1`. Deploy strictly with `fly deploy --ha=false` (single SQLite writer).
