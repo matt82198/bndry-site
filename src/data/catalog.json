@@ -242,6 +242,21 @@
       "repoUrl": "https://github.com/matt82198/bndry/pull/49",
       "summary": "Checks local plugin setup, Git hooks, runtime prerequisites and stale writer claims without modifying files.",
       "testCommand": "node --test plugins/doctor/doctor.test.mjs && claude plugin validate plugins/doctor"
+    },
+    {
+      "id": "lane-contract",
+      "name": "@bndry.dev/lane-contract",
+      "version": "0.1.0",
+      "license": "MIT",
+      "zeroDeps": true,
+      "networkHosts": [],
+      "role": "Guard",
+      "status": "merged",
+      "hooks": ["tool.describe", "tool.check"],
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/lane-contract",
+      "summary": "Checks task briefs before dispatch, requires build instructions to state their purpose, and blocks write assignments to read-only agents.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install lane-contract@bndry --scope user",
+      "testCommand": "node --test plugins/lane-contract/lane-contract.test.mjs && claude plugin validate plugins/lane-contract"
     }
   ]
 }
