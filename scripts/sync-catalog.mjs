@@ -95,14 +95,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const file = new URL('../src/data/catalog.json', import.meta.url);
   const current = JSON.parse(readFileSync(file, 'utf8'));
   const docs = check || audit ? null : {};
-  const next = await sync(current, fetch, docs);
+  // Only the two GitHub API calls need the runner's read-only quota.
+  const request = (url, init) => {
+    const token = process.env.CATALOG_GITHUB_TOKEN;
+    if (!token || new URL(url).origin !== 'https://api.github.com') return fetch(url, init);
+    return fetch(url, { ...init, redirect: 'error', headers: { authorization: 'Bearer ' + token } });
+  };
+  const next = await sync(current, request, docs);
   if (docs) {
     mkdirSync('.astro', { recursive: true });
     writeFileSync('.astro/package-docs.json', JSON.stringify(docs));
   }
   const pending = next.packages.filter(p => p.status === 'in review');
   if (pending.length) {
-    const open = await json('https://api.github.com/repos/' + marketplace + '/pulls?state=open&per_page=100', fetch);
+    const open = await json('https://api.github.com/repos/' + marketplace + '/pulls?state=open&per_page=100', request);
     if (!Array.isArray(open) || open.length >= 100) throw Error('Incomplete pull request list');
     next.packages = next.packages.filter(p => p.status !== 'in review' ||
       open.some(pr => pr.number === p.prNumber && pr.head.ref === 'plugins/' + p.id));

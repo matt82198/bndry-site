@@ -20,3 +20,5 @@ jobs:
           node-version: 24.19.0
           package-manager-cache: false
       - run: node scripts/sync-catalog.mjs --audit
+        env:
+          CATALOG_GITHUB_TOKEN: ${{ github.token }}
