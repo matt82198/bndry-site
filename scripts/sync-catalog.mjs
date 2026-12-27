@@ -7,6 +7,19 @@ const marketplace = 'matt82198/bndry';
 const registry = 'https://registry.npmjs.org/';
 const timeout = () => AbortSignal.timeout(20000);
 
+export function catalogRequest(url, init, token, request = fetch) {
+  if (!token) return request(url, init);
+  const raw = 'https://raw.githubusercontent.com/' + marketplace + '/';
+  const headers = { authorization: 'Bearer ' + token };
+  if (url.startsWith(raw)) {
+    const [sha, ...parts] = url.slice(raw.length).split('/');
+    url = 'https://api.github.com/repos/' + marketplace + '/contents/' + parts.join('/') + '?ref=' + sha;
+    headers.accept = 'application/vnd.github.raw+json';
+  }
+  if (new URL(url).origin !== 'https://api.github.com') return request(url, init);
+  return request(url, { ...init, redirect: 'error', headers });
+}
+
 async function readRemote(url, request) {
   for (let attempt = 0; ; attempt++) {
     const response = await request(url, { signal: timeout() });
@@ -62,7 +75,7 @@ export async function sync(current, request = fetch, docs = null) {
     const published = await onNpm(pkg, request);
     if (docs) {
       const response = await readRemote('https://raw.githubusercontent.com/' + marketplace + '/' + sha + '/' + path + '/README.md', request);
-      if (!response.ok) throw Error('Missing README for ' + id);
+      if (!response.ok) throw Error('Missing README for ' + id + ' HTTP ' + response.status);
       const markdown = await response.text();
       if (!markdown.trim()) throw Error('Empty README for ' + id);
       docs[id] = { sha, markdown };
@@ -95,11 +108,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const file = new URL('../src/data/catalog.json', import.meta.url);
   const current = JSON.parse(readFileSync(file, 'utf8'));
   const docs = check || audit ? null : {};
-  // Only the two GitHub API calls need the runner's read-only quota.
+  // The runner can read pinned files directly through the authenticated contents API.
   const request = (url, init) => {
     const token = process.env.CATALOG_GITHUB_TOKEN;
-    if (!token || new URL(url).origin !== 'https://api.github.com') return fetch(url, init);
-    return fetch(url, { ...init, redirect: 'error', headers: { authorization: 'Bearer ' + token } });
+    return catalogRequest(url, init, token);
   };
   const next = await sync(current, request, docs);
   if (docs) {
