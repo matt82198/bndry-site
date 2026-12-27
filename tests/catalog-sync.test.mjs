@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sync } from '../scripts/sync-catalog.mjs';
+import { sync, catalogRequest } from '../scripts/sync-catalog.mjs';
 
 const name = '@bndry.dev/example';
 const version = '0.2.0';
@@ -30,6 +30,34 @@ function fixture({ latest = version, status = 200, malformed, privatePkg, duplic
   };
 }
 
+test('the CI token is restricted to GitHub API calls at the pinned revision', () => {
+  const raw = 'https://raw.githubusercontent.com/matt82198/bndry/' + revision + '/plugins/maps/README.md';
+  const capture = (url, init) => ({ url, init });
+  const file = catalogRequest(raw, {}, 'fixture', capture);
+  assert.equal(file.url, 'https://api.github.com/repos/matt82198/bndry/contents/plugins/maps/README.md?ref=' + revision);
+  assert.equal(file.init.redirect, 'error');
+  assert.equal(file.init.headers.accept, 'application/vnd.github.raw+json');
+  assert.equal(file.init.headers.authorization, 'Bearer fixture');
+  assert.deepEqual(catalogRequest(raw, {}, undefined, capture), { url: raw, init: {} });
+  for (const url of ['https://registry.npmjs.org/foo', 'https://api.github.com.example.org/']) {
+    assert.deepEqual(catalogRequest(url, {}, 'fixture', capture), { url, init: {} });
+  }
+});
+
+test('transient upstream outages retry the same pinned file, with a three-attempt limit', async () => {
+  for (const outages of [1, 3]) {
+    const urls = [];
+    const read = async url => {
+      if (url.endsWith('/marketplace.json') && urls.push(url) <= outages) return new Response('', { status: 503 });
+      return fixture()(url);
+    };
+    if (outages === 1) await sync(catalog, read);
+    else await assert.rejects(sync(catalog, read), /HTTP 503/);
+    assert.equal(urls.length, Math.min(outages + 1, 3));
+    assert.equal(new Set(urls).size, 1);
+  }
+});
+
 test('promotion keeps order and curated labels, drops old measurements and PR links, and is idempotent', async () => {
   const next = await sync(catalog, fixture());
   const [plugin, other] = next.packages;
@@ -39,7 +67,7 @@ test('promotion keeps order and curated labels, drops old measurements and PR li
   assert.equal(plugin.prNumber, undefined);
   assert.equal(plugin.testsPassing, undefined);
   assert.equal(plugin.status, 'on npm');
-  assert.match(plugin.npmCommand, /^npm install --save-dev @bndry\.dev\/example /);
+  assert.match(plugin.npmCommand, /^npm install --save-dev @bndry\.dev\/example$/);
   assert.deepEqual(await sync(next, fixture()), next);
 });
 

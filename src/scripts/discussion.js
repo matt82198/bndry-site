@@ -1,3 +1,5 @@
+import examples from '../data/threads.json' with { type: 'json' };
+const exampleIds = new Set(examples.threads.map(t => t.id));
 import { reactionEmoji } from './rules.js';
 import { escapeText as esc, icon } from './diagram.js';
 
@@ -34,7 +36,7 @@ export function threadList(threads) {
   return threads.map(t => `
     <a class="ws-thread-btn" href="${threadUrl(t.id)}" data-thread-id="${esc(t.id)}">
       <span class="subline"><span class="thread-channel">#${esc(t.channel)}</span>${metadata(t)}
-        <span>${esc(t.author)}</span><time>${when(t.createdAt)}</time></span>
+        <span>${exampleIds.has(t.id) ? 'Example · ' : ''}${esc(t.author)}</span><time>${when(t.createdAt)}</time></span>
       <strong>${esc(t.title)}</strong>
       <span class="thread-preview">${esc(t.summary)}</span>
     </a>`).join('');

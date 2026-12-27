@@ -45,7 +45,7 @@ function fixture(t) {
   return { database: join(dir, 'nested', 'feed.sqlite'), start };
 }
 
-const entry = { username: '@robin', email: 'robin@example.org', phone: '(312) 555-0199' };
+const entry = { username: '@robin', email: 'robin@example.org', recovery: 'a'.repeat(32) };
 
 const https = origin => ({ Origin: origin.replace(/^http:/, 'https:') });
 const http = origin => ({ Origin: origin });
@@ -102,7 +102,7 @@ test('the Node host serves Astro and keeps a claimed username after restart', as
   assert.ok(restarted.origin, restarted.errors);
   const again = await fetch(restarted.origin + '/api/users', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: restarted.origin },
-    body: JSON.stringify({ ...entry, phone: '312-555-0199', email: 'ROBIN@example.org' }),
+    body: JSON.stringify({ ...entry,  email: 'ROBIN@example.org' }),
   });
   assert.equal(again.status, 200);
   assert.deepEqual(await again.json(), saved);

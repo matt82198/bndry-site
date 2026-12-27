@@ -18,5 +18,10 @@ jobs:
         with:
           node-version: 24.19.0
       - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - run: node scripts/sync-catalog.mjs
+        env:
+          CATALOG_GITHUB_TOKEN: ${{ github.token }}
+      - run: npm exec --offline -- astro build
       - run: npm test
+      - run: npm install -g @anthropic-ai/claude-code@2.1.346
+      - run: node scripts/check-installs.mjs

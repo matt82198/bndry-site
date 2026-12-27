@@ -78,7 +78,7 @@ describe('registry catalog contract', () => {
         assert.equal(pkg.installCommand, undefined, `${pkg.name} must not expose installCommand while in review`);
       }
       if (pkg.status === 'on npm') {
-        assert.equal(pkg.npmCommand, `npm install --save-dev ${pkg.name} && claude --plugin-dir ./node_modules/${pkg.name}`);
+        assert.equal(pkg.npmCommand, `npm install --save-dev ${pkg.name}`);
       } else {
         assert.equal(pkg.npmCommand, undefined, `${pkg.name} must not expose npmCommand before publishing`);
       }
@@ -100,28 +100,34 @@ describe('CSS layout contract', () => {
 });
 
 describe('compiled site', () => {
-  it('builds Registry at home and /registry, plus Discussions, and nothing from the old portfolio', () => {
+  it('builds Permissions at home and /registry, plus Discussions, and nothing from the old portfolio', () => {
     for (const { file } of ROUTES) readDistHtml(file);
     for (const name of REMOVED_ROUTES) assert.ok(!fs.existsSync(path.join(DIST_DIR, name)), `${name} must not be built`);
   });
 
-  it('has a two-link primary navigation with exactly one current page', () => {
+  it('has a three-link primary navigation with exactly one current page', () => {
     for (const { route, file } of ROUTES) {
       const html = readDistHtml(file);
       const nav = html.match(/<nav\b[^>]*aria-label="Primary"[^>]*>([\s\S]*?)<\/nav>/)[1];
       assert.deepEqual([...nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(m => [m[1], m[2]]),
-        [['/', 'Registry'], ['/channels', 'Discussions']], route);
+        [['/', 'Permissions'], ['/registry', 'Registry'], ['/channels', 'Discussions']], route);
       const current = [...nav.matchAll(/<a\b[^>]*aria-current="[^"]+"[^>]*>([^<]+)<\/a>/g)];
-      assert.deepEqual(current.map(m => m[1]), [route === '/channels' ? 'Discussions' : 'Registry'], route);
+      assert.deepEqual(current.map(m => m[1]), [route === '/channels' ? 'Discussions' : route === '/' ? 'Permissions' : 'Registry'], route);
     }
   });
 
-  it('opens the same marketplace at / and /registry', () => {
+  it('leads with one permissions install and keeps the catalog at /registry', () => {
     const main = file => readDistHtml(file).match(/<main>[\s\S]*?<\/main>/)[0];
     const home = main(ROUTES[0].file);
-    assert.ok(home.includes('id="registry-search"'), 'home must open Registry');
+    assert.match(home, /Claude was denied an edit/);
+    assert.match(home, /Clear-Content/);
+    for (const file of ['llms.txt', 'robots.txt']) {
+      assert.ok(fs.readFileSync(path.join(DIST_DIR, file), 'utf8').trim());
+    }
+    assert.equal(home.match(/data-copy=/g).length, 1);
+    assert.match(home, /claude plugin install permissions@bndry --scope user/);
     assert.ok(!home.includes('id="ws-thread-list"'));
-    assert.equal(home, main(ROUTES[2].file));
+    assert.notEqual(home, main(ROUTES[2].file));
   });
 
   it('opens Discussions with links to all public threads, with a dismissible tip', () => {
@@ -148,10 +154,11 @@ describe('compiled site', () => {
       const html = readDistHtml(file);
       assert.equal([...html.matchAll(/<dialog[^>]*id="identity"/g)].length, 1, `${route} single #identity dialog`);
       const dialog = html.match(/<dialog[^>]*id="identity"[^>]*>([\s\S]*?)<\/dialog>/)[1];
-      for (const field of ['name="username"', 'name="email"', 'name="phone"']) assert.ok(dialog.includes(field), field);
+      for (const field of ['name="username"', 'name="email"', 'name="recovery"']) assert.ok(dialog.includes(field), field);
       assert.ok(!/type="password"/i.test(html));
       assert.ok(html.includes('id="identity-trigger"'));
-      assert.match(dialog, /hidden/);
+      assert.doesNotMatch(html, /name="phone"|type="tel"/);
+      assert.match(dialog, /Continue with GitHub/);
       assert.equal([...html.matchAll(/<dialog[^>]*id="feedback"/g)].length, 1, `${route} single #feedback dialog`);
       assert.ok(html.includes('id="feedback-trigger"'), `${route} feedback trigger`);
     }
@@ -183,8 +190,8 @@ describe('compiled site', () => {
     assert.equal([...html.matchAll(/data-status="on npm"/g)].length, onNpmCount * 2);
     assert.equal([...html.matchAll(/data-status="merged"/g)].length, mergedCount * 2);
     assert.equal([...html.matchAll(/data-status="in review"/g)].length, inReviewCount * 2);
-    for (const marker of ['id="registry-search"', 'data-filter-role="Guard"', 'data-filter-source="community"',
-      'id="submit-package"', 'Submit to registry', 'id="feedback-board"', 'allowManagedHooksOnly', 'onFailure']) {
+    for (const marker of ['id="registry-search"', 'data-filter-role="Guard"', 'data-release="upcoming"',
+      'id="feedback-board"', 'allowManagedHooksOnly', 'Known limits (#39)']) {
       assert.ok(html.includes(marker), `/registry is missing ${marker}`);
     }
     const copyMatch = html.match(/id="copy-settings-btn"[^>]*data-copy="([^"]+)"/);
@@ -196,15 +203,17 @@ describe('compiled site', () => {
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>');
     const settingsPayload = JSON.parse(decoded);
-    const expectedEnabled = Object.fromEntries(
-      catalog.packages
-        .filter(p => Boolean(p.installCommand) && p.id !== 'review-workflow')
-        .map(p => [p.id + '@bndry', true]),
-    );
-    assert.deepEqual(settingsPayload.enabledPlugins, expectedEnabled);
-    const registrySource = fs.readFileSync(path.join(ROOT, 'src', 'pages', 'registry.astro'), 'utf8');
-    assert.ok(registrySource.includes('Boolean(p.installCommand)'), 'enabledPlugins must include all marketplace-installable (merged and on npm) packages');
-    assert.ok(!registrySource.includes("p.status === 'on npm'"), 'enabledPlugins must not omit merged packages');
+    assert.deepEqual(settingsPayload, JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'managed-settings.json'))));
+    assert.deepEqual(settingsPayload.enabledPlugins, { 'permissions@bndry': true });
+    assert.deepEqual(settingsPayload.permissions.deny, ['Edit(**/.env)', 'Edit(**/.env.*)']);
+    assert.doesNotMatch(html, /your-policy-gate|Submit to registry|fail-closed/i);
+    const cards = [...html.matchAll(/<article [^>]*data-pkg-id="([^"]+)"[^>]*>/g)];
+    assert.deepEqual(cards.filter(([tag]) => !tag.includes('hidden')).map(m => m[1]),
+      catalog.packages.filter(p => p.status === 'on npm').map(p => p.id));
+    const manifest = JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'registry.json')));
+    assert.deepEqual(manifest.map(p => p.install), catalog.packages.map(p => p.installCommand ?? null));
+    assert.ok(manifest.every(p => p.limitations.length > 0));
+    assert.match(readDistHtml(ROUTES[1].file), /Example ·/);
   });
 
   it('resolves every internal link and leaks no personal paths', () => {

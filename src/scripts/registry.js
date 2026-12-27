@@ -1,5 +1,5 @@
 import catalog from '../data/catalog.json' with { type: 'json' };
-import { api, initAccount, setSiteStatus, submitForm } from './account.js';
+import { api, initAccount, setSiteStatus } from './account.js';
 import { escapeText as esc } from './diagram.js';
 import { when } from './discussion.js';
 import { filterFeedback, filterPackages } from './registry-filter.js';
@@ -9,7 +9,7 @@ initAccount();
 
 let allPackages = catalog.packages.map(p => ({ ...p, source: 'official', author: '@bndry' }));
 let allFeedback = [];
-const state = { query: '', role: '', source: '', feedbackKind: '' };
+const state = { query: '', role: '', release: 'published', feedbackKind: '' };
 
 const SOURCE_LABELS = {
   official: 'Official',
@@ -50,11 +50,11 @@ function safeHttpsUrl(raw) {
 function packageCard(pkg) {
   const source = normalizeSource(pkg.source);
   const sourceLabel = SOURCE_LABELS[source];
+  const detail = source === 'official' && catalog.packages.some(p => p.id === pkg.id);
   const hooks = (pkg.hooks ?? []).map(h => `<span class="hook-chip">${esc(h)}</span>`).join('');
   const zeroChip = pkg.zeroDeps ? '<span class="hook-chip">zero-deps</span>' : '';
-  const testsChip = Number.isInteger(pkg.testsPassing)
-    ? `<span class="hook-chip">${pkg.testsPassing} tests</span>`
-    : '';
+  const issueLink = pkg.id === 'secret-scanner'
+    ? '<a href="https://github.com/matt82198/bndry/pull/45">Fix #45</a>' : '';
   const installBtn = pkg.installCommand
     ? `<button type="button" class="btn sm primary" data-copy="${esc(pkg.installCommand)}" aria-label="Copy install command for ${esc(pkg.name)}">Copy install command</button>`
     : '';
@@ -83,10 +83,13 @@ function packageCard(pkg) {
       </div>
       <span class="meta">v${esc(pkg.version)} · ${esc(pkg.license)}</span>
     </div>
-    <h2 class="pkg-title">${esc(pkg.name)}</h2>
+    <div class="pkg-heading">
+      <h2 class="pkg-title">${detail ? `<a href="/packages/${encodeURIComponent(pkg.id)}">${esc(pkg.name)}</a>` : esc(pkg.name)}</h2>
+      ${detail ? `<button class="star" type="button" data-star="${esc(pkg.id)}" aria-label="Star ${esc(pkg.name)}">☆</button>` : ''}
+    </div>
     <p class="pkg-byline">by ${esc(pkg.author || '@bndry')}</p>
     <p class="pkg-summary">${esc(pkg.summary)}</p>
-    <div class="hook-chips">${hooks}${zeroChip}${testsChip}</div>
+    <div class="hook-chips">${hooks}${zeroChip}${issueLink}</div>
     <div class="registry-card-actions">
       ${installBtn}
       ${npmBtn}
@@ -102,12 +105,13 @@ function renderPackages() {
   const count = $('#registry-count');
   if (count) count.textContent = visible.length + (visible.length === 1 ? ' package' : ' packages');
   if (grid) grid.innerHTML = visible.map(packageCard).join('');
+  if (typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('bndry:cards'));
   if (empty) empty.hidden = visible.length > 0;
   for (const btn of document.querySelectorAll('[data-filter-role]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.filterRole === state.role));
   }
-  for (const btn of document.querySelectorAll('[data-filter-source]')) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.filterSource === state.source));
+  for (const btn of document.querySelectorAll('[data-release]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.release === state.release));
   }
 }
 
@@ -146,9 +150,9 @@ for (const btn of document.querySelectorAll('[data-filter-role]')) {
   });
 }
 
-for (const btn of document.querySelectorAll('[data-filter-source]')) {
+for (const btn of document.querySelectorAll('[data-release]')) {
   btn.addEventListener('click', () => {
-    state.source = btn.dataset.filterSource;
+    state.release = btn.dataset.release;
     renderPackages();
   });
 }
@@ -156,7 +160,7 @@ for (const btn of document.querySelectorAll('[data-filter-source]')) {
 $('#registry-reset')?.addEventListener('click', () => {
   state.query = '';
   state.role = '';
-  state.source = '';
+  state.release = 'published';
   const search = $('#registry-search');
   if (search) search.value = '';
   renderPackages();
@@ -168,31 +172,6 @@ for (const btn of document.querySelectorAll('[data-filter-feedback]')) {
     renderFeedback();
   });
 }
-
-submitForm('#submit-package form', async (_fields, _output, form) => {
-  const fd = new FormData(form);
-  const payload = {
-    name: fd.get('name'),
-    role: fd.get('role'),
-    version: fd.get('version'),
-    license: fd.get('license'),
-    repoUrl: fd.get('repoUrl'),
-    installCommand: fd.get('installCommand'),
-    npmCommand: fd.get('npmCommand'),
-    summary: fd.get('summary'),
-    hooks: fd.getAll('hooks'),
-    zeroDeps: fd.get('zeroDeps') === 'on',
-  };
-  const created = await api('/api/registry', payload);
-  allPackages = [...allPackages.filter(p => p.source === 'official'), created, ...allPackages.filter(p => p.source === 'community')];
-  state.query = '';
-  state.role = '';
-  state.source = '';
-  const search = $('#registry-search');
-  if (search) search.value = '';
-  renderPackages();
-  setSiteStatus('Submitted ' + created.name + ' to the registry.');
-});
 
 window.addEventListener('bndry:feedback', event => {
   allFeedback = [event.detail, ...allFeedback];

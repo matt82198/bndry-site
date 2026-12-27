@@ -21,7 +21,7 @@ threads.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 ---
 <aside id="usage-tip" class="usage-tip" aria-label="How to use bndry">
   <p>
-    Open a thread to reply. Select a diagram node to see the replies pinned to it.
+    Threads marked Example were written to illustrate common problems. Open a thread to reply. Select a diagram node to see the replies pinned to it.
   </p>
   <button type="button" class="btn sm" id="dismiss-tip" aria-label="Dismiss tip">Dismiss</button>
 </aside>
@@ -164,8 +164,8 @@ threads.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 <dialog id="invite" aria-labelledby="invite-title">
   <form>
     <h2 id="invite-title">Invite to this channel</h2>
-    <label>Username, email or phone<input name="invitee" placeholder="@river" maxlength="128" required autofocus /></label>
-    <p>Email and phone are only used to find a registered person. They are never shown.</p>
+    <label>Username or email<input name="invitee" placeholder="@river" maxlength="128" required autofocus /></label>
+    <p>Email only resolves to an existing local account. Use a handle for GitHub accounts.</p>
     <output role="alert"></output>
     <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Invite</button></div>
   </form>

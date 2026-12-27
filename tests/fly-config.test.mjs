@@ -110,8 +110,11 @@ test('Fly uses the default Node port and probes the live SQLite health route', a
 // Every file the server loads at run time must be copied into the final image stage.
 test('the runtime image contains every source file the server imports', () => {
   const runtime = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8').split(/^FROM /m).at(-1);
+  assert.match(runtime, /^COPY --from=build \/app\/src\/data\/ \.\/src\/data\/$/m, 'the API must use the catalog refreshed in the build stage');
   const copied = runtime.split(/\r?\n/).filter(line => /^COPY\s/.test(line) && !line.includes('--from='))
     .flatMap(line => line.trim().split(/\s+/).slice(1, -1).map(source => source.replace(/^\.\//, '').replace(/\/$/, '')));
+  // Include the verified multi-stage copy above in the import walk.
+  copied.push('src/data');
   const inImage = file => copied.some(source => file === source || file.startsWith(source + '/'));
 
   const needed = new Set();

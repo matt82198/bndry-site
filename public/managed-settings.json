@@ -1,0 +1,19 @@
+{
+  "enabledPlugins": {
+    "permissions@bndry": true
+  },
+  "permissions": {
+    "deny": [
+      "Edit(**/.env)",
+      "Edit(**/.env.*)"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "bndry": {
+      "source": {
+        "source": "github",
+        "repo": "matt82198/bndry"
+      }
+    }
+  }
+}

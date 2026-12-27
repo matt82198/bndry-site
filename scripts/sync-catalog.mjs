@@ -1,13 +1,36 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const marketplace = 'matt82198/bndry';
 const registry = 'https://registry.npmjs.org/';
 const timeout = () => AbortSignal.timeout(20000);
 
+export function catalogRequest(url, init, token, request = fetch) {
+  if (!token) return request(url, init);
+  const raw = 'https://raw.githubusercontent.com/' + marketplace + '/';
+  const headers = { authorization: 'Bearer ' + token };
+  if (url.startsWith(raw)) {
+    const [sha, ...parts] = url.slice(raw.length).split('/');
+    url = 'https://api.github.com/repos/' + marketplace + '/contents/' + parts.join('/') + '?ref=' + sha;
+    headers.accept = 'application/vnd.github.raw+json';
+  }
+  if (new URL(url).origin !== 'https://api.github.com') return request(url, init);
+  return request(url, { ...init, redirect: 'error', headers });
+}
+
+async function readRemote(url, request) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await request(url, { signal: timeout() });
+    if (attempt === 2 || ![502, 503, 504].includes(response.status)) return response;
+    await response.body?.cancel();
+    await delay(500 * 2 ** attempt);
+  }
+}
+
 async function json(url, request, allowMissing = false) {
-  const response = await request(url, { signal: timeout() });
+  const response = await readRemote(url, request);
   if (allowMissing && response.status === 404) return null;
   if (!response.ok) throw Error(url + ' HTTP ' + response.status);
   const result = await response.json();
@@ -28,7 +51,7 @@ async function onNpm({ name, version, private: hidden }, request) {
   return version === latest && !pkg.deprecated;
 }
 
-export async function sync(current, request = fetch) {
+export async function sync(current, request = fetch, docs = null) {
   if (current.marketplace !== marketplace || !Array.isArray(current.packages)) throw Error('Invalid site catalog');
   const packages = new Map(current.packages.map(p => [p.id, p]));
   if (packages.size !== current.packages.length) throw Error('Duplicate catalog id');
@@ -50,6 +73,13 @@ export async function sync(current, request = fetch) {
         !/^\d+\.\d+\.\d+$/.test(version) || license !== 'MIT' || typeof summary !== 'string' || !summary.trim() ||
         !Array.isArray(plugin.network?.hosts) || plugin.network.hosts.length) throw Error('Invalid metadata for ' + id);
     const published = await onNpm(pkg, request);
+    if (docs) {
+      const response = await readRemote('https://raw.githubusercontent.com/' + marketplace + '/' + sha + '/' + path + '/README.md', request);
+      if (!response.ok) throw Error('Missing README for ' + id + ' HTTP ' + response.status);
+      const markdown = await response.text();
+      if (!markdown.trim()) throw Error('Empty README for ' + id);
+      docs[id] = { sha, markdown };
+    }
     const old = packages.get(id);
     packages.set(id, {
       id, name, version, license,
@@ -58,9 +88,9 @@ export async function sync(current, request = fetch) {
       ...(old?.version === version && Number.isInteger(old.testsPassing) && { testsPassing: old.testsPassing }),
       role: old?.role ?? 'Plugin', status: published ? 'on npm' : 'merged', hooks: old?.hooks ?? [],
       repoUrl: 'https://github.com/' + marketplace + '/tree/main/' + path,
-      summary: old?.version === version && old.summary || summary,
+      summary: (old?.version === version && old.summary || summary).replace(/fail-closed /ig, ''),
       installCommand: `claude plugin marketplace add ${marketplace} && claude plugin install ${id}@bndry --scope user`,
-      ...(published && { npmCommand: `npm install --save-dev ${name} && claude --plugin-dir ./node_modules/${name}` }),
+      ...(published && { npmCommand: `npm install --save-dev ${name}` }),
       testCommand: old?.testCommand ?? 'npm test',
     });
   }
@@ -77,7 +107,27 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } });
   const file = new URL('../src/data/catalog.json', import.meta.url);
   const current = JSON.parse(readFileSync(file, 'utf8'));
-  const next = await sync(current);
+  const docs = check || audit ? null : {};
+  // The runner can read pinned files directly through the authenticated contents API.
+  const request = (url, init) => {
+    const token = process.env.CATALOG_GITHUB_TOKEN;
+    return catalogRequest(url, init, token);
+  };
+  const next = await sync(current, request, docs);
+  if (docs) {
+    mkdirSync('.astro', { recursive: true });
+    writeFileSync('.astro/package-docs.json', JSON.stringify(docs));
+  }
+  const pending = next.packages.filter(p => p.status === 'in review');
+  if (pending.length) {
+    const open = await json('https://api.github.com/repos/' + marketplace + '/pulls?state=open&per_page=100', request);
+    if (!Array.isArray(open) || open.length >= 100) throw Error('Incomplete pull request list');
+    next.packages = next.packages.filter(p => p.status !== 'in review' ||
+      open.some(pr => pr.number === p.prNumber && pr.head.ref === 'plugins/' + p.id));
+  }
+  for (const p of next.packages) {
+    if (!p.zeroDeps && p.status !== 'in review') throw Error('Runtime dependency found in ' + p.name);
+  }
   for (const pkg of next.packages) {
     if (audit && pkg.status === 'merged') {
       console.error('Pending npm release:', pkg.name, pkg.version);

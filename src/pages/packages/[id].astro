@@ -1,0 +1,111 @@
+---
+import { existsSync, readFileSync } from 'node:fs';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import catalog from '../../data/catalog.json';
+import guides from '../../data/guides.json';
+import { artwork, readme } from '../../scripts/guide.js';
+import '../../styles/package.css';
+
+export function getStaticPaths() {
+  return catalog.packages.map(pkg => ({ params: { id: pkg.id }, props: { pkg } }));
+}
+const { pkg } = Astro.props;
+const docs = JSON.parse(readFileSync('.astro/package-docs.json', 'utf8'))[pkg.id];
+const [description, example, input, decision, result, limit] = guides[pkg.id as keyof typeof guides]
+  ?? [pkg.summary, pkg.summary, 'Claude Code', pkg.hooks.join(', '), pkg.role, 'See the package README for limits.'];
+const origin = docs && 'https://github.com/matt82198/bndry/blob/' + docs.sha + '/plugins/' + pkg.id + '/';
+const artPath = 'src/package-pages/' + pkg.id;
+const art = existsSync(artPath + '.html') && artwork(readFileSync(artPath + '.html', 'utf8'),
+  existsSync(artPath + '.css') ? readFileSync(artPath + '.css', 'utf8') : '');
+// Release and installation details come from the validated catalog. Keep the source one click away.
+const guide = docs?.markdown
+  .replace(/^.*(?:not (?:yet )?published (?:on|to) npm|marketplace once merged|marketplace install is not yet).*$/gim, '')
+  .replaceAll('Fail-closed guarantees', 'Handling errors')
+  .replace(/fail-closed (?:& )?/ig, '');
+const markdown = pkg.id === 'permissions' ? guide?.replace(/## Pair it with managed settings[\s\S]*?(?=\n## |$)/,
+  '## Managed settings\n\nReview the [separate Edit deny rules](https://bndry.dev/managed-settings.json). Managed-only hooks can skip cached plugins. An unavailable module cannot enforce a denial. Shell writes need separate controls.\n')
+  : guide;
+---
+<BaseLayout title={pkg.name} activePath="/registry" description={description}>
+  <article class="package">
+    <a class="back" href="/registry">← All packages</a>
+    <header>
+      <div class="pkg-heading">
+        <h1><span>@bndry.dev/</span>{pkg.id}</h1>
+        <button type="button" class="star" data-star={pkg.id} aria-label={'Star ' + pkg.id}>☆</button>
+      </div>
+      <p class="lede">{description}</p>
+    </header>
+    <output data-activity role="status"></output>
+    <div class="package-layout">
+      <aside>
+        <strong>{pkg.status === 'on npm' ? 'Published on npm' : pkg.status === 'merged' ? 'Claude marketplace' : 'Proposal · in review'}</strong>
+        <p>v{pkg.version} · {pkg.license} · Claude Code</p>
+        {pkg.installCommand && <div class="installation">
+          <h2>Install</h2>
+          {[[pkg.installCommand,'Claude Code'],[pkg.npmCommand,'npm']].map(([cmd, name]) => cmd && (
+            <div><code>{cmd}</code><button type="button" class="btn sm" data-copy={cmd}>Copy {name} command</button></div>
+          ))}
+          <p>Restart Claude Code after installation.{pkg.npmCommand && <> With npm, load the package using <code>--plugin-dir</code>.</>}</p>
+        </div>}
+        <a href={pkg.repoUrl}>{docs ? 'View source' : 'Review the proposal'} ↗</a>
+        {pkg.npmCommand && <a href={'https://www.npmjs.com/package/' + pkg.name}>View on npm ↗</a>}
+      </aside>
+      <div class="manual">
+        <nav aria-label="Package sections">
+          <a href="#readme">README</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#discussion">Discussion</a>
+        </nav>
+        <section id="readme">
+          <h2>What it does</h2>
+          <p>{example}</p>
+          <p class="note">{limit}</p>
+          {docs ? <>
+            <a class="upstream" href={origin + 'README.md'}>Original README · {docs.sha.slice(0,7)} ↗</a>
+            <div class="markdown" set:html={readme(markdown, origin)} />
+          </> : <p>Under review. Installation will be available after the package joins the marketplace.</p>}
+        </section>
+        <section id="architecture">
+          <h2>How it works</h2>
+          {art && <iframe sandbox="" referrerpolicy="no-referrer" title={pkg.id + ' architecture example'} srcdoc={art}></iframe>}
+          <ol>{[input, decision, result].map(step => <li>{step}</li>)}</ol>
+          <h3>Integration points</h3>
+          <p>{pkg.hooks.map(hook => <code>{hook} </code>)}</p>
+          <p>{limit}</p>
+          <a href={pkg.repoUrl}>Inspect the implementation ↗</a>
+        </section>
+        <section id="discussion">
+          <h2>Discuss {pkg.id}</h2>
+          <form data-comment-form={pkg.id}>
+            <label>Public comment<textarea rows="4" required maxlength="3000" placeholder="What are you trying to do?"></textarea></label>
+            <button type="submit" class="btn primary">Post comment</button>
+          </form>
+          <div data-comments aria-live="polite">Loading comments…</div>
+        </section>
+      </div>
+    </div>
+  </article>
+  <script>
+    import '../../scripts/packages.js';
+    const links = document.querySelectorAll<HTMLAnchorElement>('.manual nav a');
+    function select() {
+      const hash = [...links].find(a => a.hash === location.hash)?.hash ?? '#readme';
+      for (const a of links) {
+        const current = a.hash === hash;
+        document.querySelector<HTMLElement>(a.hash)!.hidden = !current;
+        if (current) a.setAttribute('aria-current','page');
+        else a.removeAttribute('aria-current');
+      }
+    }
+    select();
+    if (location.hash) requestAnimationFrame(() => document.querySelector('.manual nav')?.scrollIntoView());
+    for (const a of links) a.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      history.pushState(null,'',a.hash);
+      select();
+    });
+    window.addEventListener('hashchange',select);
+  </script>
+</BaseLayout>
