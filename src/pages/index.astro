@@ -1,4 +1,71 @@
 ---
-import Registry from './registry.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import catalog from '../data/catalog.json';
+const guard = catalog.packages.find(p => p.id === 'permissions');
+if (!guard?.installCommand) throw Error('Missing permissions install');
 ---
-<Registry />
+<BaseLayout title="Permissions for Claude Code" activePath="/" description="Keep a denied edit in view when Claude Code switches tools. Install permissions and check its limits.">
+  <section class="intro-grid">
+    <div>
+      <h1>Claude was denied an edit. Then it tried the shell.</h1>
+      <p class="explain">With <strong>permissions</strong>, Claude Code remembers which path you denied. A retry from another tool can ask for your approval again.</p>
+      <a class="jump" href="#install">Jump to install</a>
+    </div>
+    <figure>
+      <figcaption>Example session <span>Same target · .env</span></figcaption>
+      <ol>
+        <li><code>Edit(".env")</code><strong>You deny the edit</strong></li>
+        <li><code>PowerShell("Clear-Content .env")</code><strong>Approval required</strong></li>
+      </ol>
+      <p>The file stays unchanged unless you approve the retry.</p>
+    </figure>
+  </section>
+  <section class="install" id="install">
+    <h2>Install permissions for Claude Code</h2>
+    <div class="command">
+      <code>{guard.installCommand}</code>
+      <button class="btn primary" type="button" data-copy={guard.installCommand}>Copy command</button>
+    </div>
+    <p>Run in Bash or PowerShell 7 with Git and Claude Code installed. Restart Claude Code, then check <code>claude plugin list</code> for <strong>permissions@bndry</strong> marked enabled.</p>
+    <p>Already added bndry? Run just the part after <code>&amp;&amp;</code>.</p>
+  </section>
+  <section class="limits">
+    <div><h2>What gets blocked?</h2>
+      <p>The plugin can ask or deny. An approval prompt still lets you proceed. It cannot prevent every shell write or protect you when its module is missing.</p>
+      <a href={guard.repoUrl}>Read the source and tests</a>
+    </div>
+    <div><h2>Managing a team?</h2>
+      <p>Review the separate Edit rules for <code>.env</code> and <code>.env.*</code>. A managed-only hook policy can skip cached plugins. Keep existing restrictions in place.</p>
+      <a href="/managed-settings.json">Review managed settings</a>
+    </div>
+  </section>
+  <p class="more"><a href="/registry">Browse all Claude Code plugins</a></p>
+</BaseLayout>
+<style>
+  .intro-grid,.limits {display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(28px,5vw,78px);align-items:center}
+  .intro-grid {padding:clamp(32px,6vw,90px) 0 clamp(28px,4vw,62px)}
+  h1 {font-size:clamp(39px,5vw,69px);line-height:1.04;letter-spacing:-.052em;text-wrap:balance}
+  p {color:var(--text-muted);margin:10px 0;line-height:1.6}
+  strong {color:var(--text)}
+  .explain {font-size:clamp(17px,1.55vw,21px);max-width:46ch;margin-top:22px}
+  figure {margin:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  figcaption {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 22px;background:var(--bg-panel);font-weight:600}
+  figcaption span,figure p {color:var(--text-muted);font-size:14px;font-weight:400}
+  ol {list-style:none;margin:24px 22px 12px;padding:0 0 0 7px}
+  li {position:relative;display:grid;gap:6px;padding-left:24px}
+  li:first-child {padding-bottom:25px;box-shadow:inset 1px 0 var(--border-bright)}
+  li::before {position:absolute;content:'';width:11px;height:11px;border-radius:50%;background:var(--active);top:5px;left:-5px;box-shadow:0 0 0 4px var(--surface)}
+  li:first-child::before {background:var(--crimson)}
+  li:first-child strong {color:var(--crimson)}
+  li strong {color:var(--active)}
+  figure p {margin:18px 22px 22px}
+  code {font: .96em/1.6 var(--font-mono);overflow-wrap:anywhere}
+  .install,.limits {border-top:1px solid var(--border);padding:28px 0}
+  .command {display:flex;align-items:center;gap:20px;justify-content:space-between;padding:14px 16px;margin:14px 0;background:var(--bg-code);border:1px solid var(--border-bright);border-radius:8px}
+  .command button {flex-shrink:0}
+  .limits {align-items:start}
+  .limits h2 {font-size:21px}
+  .more {margin-bottom:48px}
+  .jump {display:none}
+  @media(max-width:780px){.jump{display:inline-block}.intro-grid,.limits{grid-template-columns:minmax(0,1fr)}.command{align-items:stretch;flex-direction:column;gap:12px}.intro-grid{padding-top:24px}}
+</style>

@@ -14,9 +14,9 @@
       "status": "on npm",
       "hooks": ["tool.check", "tool.call", "tool.describe"],
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/permissions",
-      "summary": "Ask-by-default, fail-closed permission guard. Resolves real paths before judging them, remembers a refusal across tools so a denied Edit cannot be retried through the shell, and never suggests a persistent allow rule for an interpreter.",
+      "summary": "Asks before sensitive actions and remembers denied paths across tools. A shell retry can require fresh approval.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install permissions@bndry --scope user",
-      "npmCommand": "npm install --save-dev @bndry.dev/permissions && claude --plugin-dir ./node_modules/@bndry.dev/permissions",
+      "npmCommand": "npm install --save-dev @bndry.dev/permissions",
       "testCommand": "claude plugin validate plugins/permissions && claude plugin test plugins/permissions"
     },
     {
@@ -33,7 +33,7 @@
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/hook-guidance",
       "summary": "Point-of-use guidance on tool descriptions: read-before-edit and unread-file cues, claim-binding, structured command failure guidance, and bounded learning from repeated denials. Rules attach when a tool is discovered, not in the resident prompt.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install hook-guidance@bndry --scope user",
-      "npmCommand": "npm install --save-dev @bndry.dev/hook-guidance && claude --plugin-dir ./node_modules/@bndry.dev/hook-guidance",
+      "npmCommand": "npm install --save-dev @bndry.dev/hook-guidance",
       "testCommand": "claude plugin validate plugins/hook-guidance && claude plugin test plugins/hook-guidance"
     },
     {
@@ -50,7 +50,7 @@
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/maps",
       "summary": "Workspace map paths and top headings, shown only when Agent or Task is discovered. Idle sessions carry none of it.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install maps@bndry --scope user",
-      "npmCommand": "npm install --save-dev @bndry.dev/maps && claude --plugin-dir ./node_modules/@bndry.dev/maps",
+      "npmCommand": "npm install --save-dev @bndry.dev/maps",
       "testCommand": "claude plugin validate plugins/maps && claude plugin test plugins/maps"
     },
     {
@@ -67,7 +67,7 @@
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/review-workflow",
       "summary": "Opt-in hints for independent in-context and blind review of the same commit, and for subagent dispatch. Kept apart from the mechanical rules so team process stays optional.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install review-workflow@bndry --scope user",
-      "npmCommand": "npm install --save-dev @bndry.dev/review-workflow && claude --plugin-dir ./node_modules/@bndry.dev/review-workflow",
+      "npmCommand": "npm install --save-dev @bndry.dev/review-workflow",
       "testCommand": "claude plugin validate plugins/review-workflow && claude plugin test plugins/review-workflow"
     },
     {
@@ -82,7 +82,7 @@
       "status": "merged",
       "hooks": ["PreToolUse", "tool.check"],
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/file-leases",
-      "summary": "Atomic filesystem file-path leases for parallel coding agents with host-independent path canonicalization, CLI, and fail-closed Edit/Write guard.",
+      "summary": "Atomic filesystem file-path leases for parallel coding agents with host-independent path canonicalization, CLI, and Edit/Write guard.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install file-leases@bndry --scope user",
       "testCommand": "node --test plugins/file-leases/file-leases.test.mjs && claude plugin validate plugins/file-leases"
     },
@@ -131,7 +131,7 @@
       "prNumber": 32,
       "hooks": ["PreToolUse"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/32",
-      "summary": "Fail-closed PreToolUse trust boundary enforcing worktree-only guardrail edits, git bypass-flag blocking, dynamic default-branch protection, and a hash-chained denial log.",
+      "summary": "PreToolUse trust boundary enforcing worktree-only guardrail edits, git bypass-flag blocking, dynamic default-branch protection, and a hash-chained denial log.",
       "testCommand": "node --test plugins/trust-boundary/trust-boundary.test.mjs && claude plugin validate plugins/trust-boundary"
     },
     {
@@ -146,7 +146,7 @@
       "status": "merged",
       "hooks": ["PreToolUse", "GitHook"],
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/secret-scanner",
-      "summary": "Fail-closed secret and credential scanner for Claude Code and git hooks scanning staged and committed git objects with masked-only output.",
+      "summary": "Secret and credential scanner for Claude Code and git hooks scanning staged and committed git objects with masked-only output. Known limits (#39): attached redirects, dynamic Git commands, unresolved config arguments and unreadable files can escape checks. Requires Python 3.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install secret-scanner@bndry --scope user",
       "testCommand": "node --test tests/secret-scanner.test.mjs && claude plugin validate plugins/secret-scanner"
     },
@@ -178,7 +178,7 @@
       "status": "merged",
       "hooks": ["CLI", "CI"],
       "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/gate-inventory",
-      "summary": "Fail-closed dead-gate detector verifying configured gate scripts are wired to live CI, git hook, package script, or Claude Code hook invokers.",
+      "summary": "Dead-gate detector verifying configured gate scripts are wired to live CI, git hook, package script, or Claude Code hook invokers.",
       "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install gate-inventory@bndry --scope user",
       "testCommand": "node --test plugins/gate-inventory/gate-inventory.test.mjs && claude plugin validate plugins/gate-inventory"
     },
@@ -195,7 +195,7 @@
       "prNumber": 36,
       "hooks": ["CLI", "CI"],
       "repoUrl": "https://github.com/matt82198/bndry/pull/36",
-      "summary": "Fail-closed test-runner isolation with throwaway HOME and git config, SHA-256 real-home tripwire, and git remote-refs tripwire.",
+      "summary": "Test-runner isolation with throwaway HOME and git config, SHA-256 real-home tripwire, and git remote-refs tripwire.",
       "testCommand": "node --test plugins/test-isolation/test-isolation.test.mjs && claude plugin validate plugins/test-isolation"
     },
     {
@@ -206,11 +206,11 @@
       "zeroDeps": true,
       "networkHosts": [],
       "role": "Guard",
-      "status": "in review",
-      "prNumber": 46,
+      "status": "merged",
       "hooks": ["tool.describe", "tool.check"],
-      "repoUrl": "https://github.com/matt82198/bndry/pull/46",
+      "repoUrl": "https://github.com/matt82198/bndry/tree/main/plugins/lane-lifecycle",
       "summary": "Limits subagent usage, prevents stalled monitoring and checks for undelivered messages.",
+      "installCommand": "claude plugin marketplace add matt82198/bndry && claude plugin install lane-lifecycle@bndry --scope user",
       "testCommand": "node --test plugins/lane-lifecycle/lane-lifecycle.test.mjs && claude plugin validate plugins/lane-lifecycle"
     },
     {

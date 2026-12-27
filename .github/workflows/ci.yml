@@ -20,3 +20,5 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm test
+      - run: npm install -g @anthropic-ai/claude-code@2.1.346
+      - run: node scripts/check-installs.mjs

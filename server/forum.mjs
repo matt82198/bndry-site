@@ -1,16 +1,16 @@
+import { githubIdentity } from './github.mjs';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseGraph } from '../src/scripts/composer.js';
-import { normalizeEmail, normalizePhone, normalizeUsername, validateRegistration } from '../src/scripts/identity.js';
-import { reactionEmoji, reactionKey, THREAD_TAGS, VERDICTS, validateFeedback, validateRegistrySubmission } from '../src/scripts/rules.js';
+import { normalizeEmail, normalizeUsername, validateRegistration } from '../src/scripts/identity.js';
+import { reactionEmoji, reactionKey, THREAD_TAGS, VERDICTS, validateFeedback } from '../src/scripts/rules.js';
 
 const seed = JSON.parse(readFileSync(new URL('../src/data/threads.json', import.meta.url), 'utf8'));
 const catalog = JSON.parse(readFileSync(new URL('../src/data/catalog.json', import.meta.url), 'utf8'));
 const officialPackages = catalog.packages.map(p => ({ ...p, source: 'official', author: '@bndry' }));
-const officialNames = new Set(officialPackages.flatMap(p => [p.name.toLowerCase(), p.id.toLowerCase()]));
 const maxBytes = 32 * 1024;
 
 class HttpError extends Error {
@@ -102,7 +102,7 @@ function open(database) {
       userById: db.prepare('SELECT id, username, created_at AS createdAt FROM users WHERE id = ?'),
       userByName: db.prepare('SELECT id, username, created_at AS createdAt FROM users WHERE username = ?'),
       userByEmail: db.prepare('SELECT id, username, created_at AS createdAt FROM users WHERE email_hash = ?'),
-      userByPhone: db.prepare('SELECT id, username, created_at AS createdAt FROM users WHERE phone_hash = ?'),
+      userByRecovery: db.prepare('SELECT id, username, created_at AS createdAt FROM users WHERE phone_hash = ?'),
       addUser: db.prepare('INSERT INTO users (id, username, email_hash, phone_hash, created_at) VALUES (?, ?, ?, ?, ?)'),
       channels: db.prepare('SELECT id, name, topic, visibility FROM channels ORDER BY rowid'),
       channel: db.prepare('SELECT id, name, topic, visibility FROM channels WHERE id = ?'),
@@ -120,9 +120,6 @@ function open(database) {
       addReaction: db.prepare('INSERT INTO reactions (reply_id, username, key) VALUES (?, ?, ?)'),
       removeReaction: db.prepare('DELETE FROM reactions WHERE reply_id = ? AND username = ? AND key = ?'),
       countReaction: db.prepare('SELECT key, COUNT(*) AS n FROM reactions WHERE reply_id = ? GROUP BY key'),
-      registryList: db.prepare('SELECT * FROM registry_packages ORDER BY created_at DESC, rowid DESC'),
-      registryByName: db.prepare('SELECT id FROM registry_packages WHERE lower(name) = lower(?)'),
-      addRegistry: db.prepare('INSERT INTO registry_packages (id, name, role, version, license, summary, install_command, npm_command, repo_url, hooks, zero_deps, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
       feedbackList: db.prepare('SELECT * FROM feedback ORDER BY created_at DESC, rowid DESC'),
       addFeedback: db.prepare('INSERT INTO feedback (id, kind, target, title, body, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
       close: () => db.close(),
@@ -170,7 +167,7 @@ function optionalText(value, label, max) {
 // Most distinct addresses the write rate-limit tracker holds at once. Oldest-inserted entries go first.
 export const WRITE_KEY_CAP = 10000;
 
-export function createForumHandler({ database = join(homedir(), '.bndry-forum.sqlite'), maxWriteKeys = WRITE_KEY_CAP } = {}) {
+export function createForumHandler({ database = join(homedir(), '.bndry-forum.sqlite'), maxWriteKeys = WRITE_KEY_CAP, github = { clientId: process.env.GITHUB_CLIENT_ID, secret: process.env.GITHUB_CLIENT_SECRET } } = {}) {
   const trustProxy = process.env.BNDRY_TRUST_PROXY === '1';
   let store;
   let pepper;
@@ -255,24 +252,39 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     return user;
   }
 
-  function register(s, input) {
+  // Keep the existing NOT NULL columns. Domain separation prevents a legacy
+  // phone digest, a local key or an email from matching a GitHub identity.
+  async function register(s, input) {
+    if (Object.hasOwn(input, 'code')) {
+      let profile;
+      try { profile = await githubIdentity(input, github); }
+      catch { throw new HttpError(400, 'GitHub sign-in failed. Try again.'); }
+      const external = hash('github', profile.id);
+      const existing = s.userByRecovery.get(external);
+      if (existing) return [200, existing];
+      let username = '@gh-' + profile.login.slice(0, 29);
+      if (reserved.has(username) || s.userByName.get(username)) username = '@gh-' + randomBytes(10).toString('hex');
+      const user = { id: randomUUID(), username, createdAt: new Date().toISOString() };
+      s.addUser.run(user.id, username, hash('github-user', profile.id), external, user.createdAt);
+      return [201, user];
+    }
     let fields;
     try { fields = validateRegistration(input); }
     catch (error) { throw new HttpError(400, error.message); }
-    const taken = new HttpError(409, 'That username, email or phone number is already claimed.');
+    const taken = new HttpError(409, 'That username, email or recovery key is already claimed.');
     if (reserved.has(fields.username)) throw taken;
     const emailHash = hash('email', fields.email);
-    const phoneHash = hash('phone', fields.phone);
+    const recoveryHash = hash('recovery', fields.recovery);
     const byName = s.userByName.get(fields.username);
     const byEmail = s.userByEmail.get(emailHash);
-    const byPhone = s.userByPhone.get(phoneHash);
-    if (!byName && !byEmail && !byPhone) {
+    const byRecovery = s.userByRecovery.get(recoveryHash);
+    if (!byName && !byEmail && !byRecovery) {
       const user = { id: randomUUID(), username: fields.username, createdAt: new Date().toISOString() };
-      s.addUser.run(user.id, user.username, emailHash, phoneHash, user.createdAt);
+      s.addUser.run(user.id, user.username, emailHash, recoveryHash, user.createdAt);
       return [201, user];
     }
     // The same three values from another browser reclaim the account. Anything partial is refused.
-    if (byName && byEmail && byPhone && byName.id === byEmail.id && byName.id === byPhone.id) return [200, byName];
+    if (byName && byEmail && byRecovery && byName.id === byEmail.id && byName.id === byRecovery.id) return [200, byName];
     throw taken;
   }
 
@@ -290,13 +302,11 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
   function invite(s, user, input) {
     const channel = channelFor(s, input.channelId, user.username);
     if (channel.visibility !== 'private') throw new HttpError(400, 'Public channels are open to everyone.');
-    const value = text(input.invitee, 'a username, email or phone number', 128);
+    const value = text(input.invitee, 'a username or email', 128);
     const lookup = new HttpError(404, 'Could not find that person. Ask them to claim a username first.');
     let username;
     try {
-      if (/^[+(\d][\d\s().-]*$/.test(value)) {
-        username = s.userByPhone.get(hash('phone', normalizePhone(value)))?.username;
-      } else if (value.includes('@') && !value.startsWith('@')) {
+      if (value.includes('@') && !value.startsWith('@')) {
         username = s.userByEmail.get(hash('email', normalizeEmail(value)))?.username;
       } else {
         username = s.userByName.get(normalizeUsername(value))?.username;
@@ -355,25 +365,6 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     return { pressed: !had, ...counts(reply, user.username, rows) };
   }
 
-  function shapeRegistryRow(row) {
-    return {
-      id: row.id,
-      name: row.name,
-      role: row.role,
-      version: row.version,
-      license: row.license,
-      summary: row.summary,
-      installCommand: row.install_command,
-      npmCommand: row.npm_command || null,
-      repoUrl: row.repo_url,
-      hooks: JSON.parse(row.hooks),
-      zeroDeps: Boolean(row.zero_deps),
-      source: 'community',
-      author: row.author,
-      createdAt: row.created_at,
-    };
-  }
-
   function shapeFeedbackRow(row) {
     return {
       id: row.id,
@@ -388,38 +379,9 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
 
   function registrySnapshot(s) {
     return {
-      packages: [...officialPackages, ...s.registryList.all().map(shapeRegistryRow)],
+      packages: officialPackages,
       feedback: s.feedbackList.all().map(shapeFeedbackRow),
     };
-  }
-
-  function submitRegistryPackage(s, user, input) {
-    let fields;
-    try { fields = validateRegistrySubmission(input); }
-    catch (error) { throw new HttpError(400, error.message); }
-    if (officialNames.has(fields.name) || s.registryByName.get(fields.name)) {
-      throw new HttpError(409, 'That package name is already in the registry.');
-    }
-    const row = {
-      id: 'pkg-' + randomUUID(),
-      name: fields.name,
-      role: fields.role,
-      version: fields.version,
-      license: fields.license,
-      summary: fields.summary,
-      install_command: fields.installCommand,
-      npm_command: fields.npmCommand,
-      repo_url: fields.repoUrl,
-      hooks: JSON.stringify(fields.hooks),
-      zero_deps: fields.zeroDeps ? 1 : 0,
-      author: user.username,
-      created_at: new Date().toISOString(),
-    };
-    s.addRegistry.run(
-      row.id, row.name, row.role, row.version, row.license, row.summary,
-      row.install_command, row.npm_command, row.repo_url, row.hooks, row.zero_deps, row.author, row.created_at,
-    );
-    return shapeRegistryRow(row);
   }
 
   function submitFeedback(s, user, input) {
@@ -447,9 +409,9 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     }
     const path = new URL(req.url, 'http://localhost').pathname;
     const routes = {
-      '/api/forum': ['GET'], '/api/users': ['POST'], '/api/channels': ['POST'], '/api/channels/invite': ['POST'],
+      '/api/auth': ['GET'], '/api/forum': ['GET'], '/api/users': ['POST'], '/api/channels': ['POST'], '/api/channels/invite': ['POST'],
       '/api/threads': ['POST'], '/api/replies': ['POST'], '/api/reactions': ['POST'],
-      '/api/registry': ['GET', 'POST'], '/api/feedback': ['GET', 'POST'],
+      '/api/registry': ['GET'], '/api/feedback': ['GET', 'POST'],
     };
     if (!Object.hasOwn(routes, path)) return send(404, { error: 'Not found.' });
     if (!sameOrigin(req, trustProxy)) return send(403, { error: 'Use the same origin.' });
@@ -459,6 +421,7 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     }
     try {
       if (req.method === 'GET') {
+        if (path === '/api/auth') return send(200, { clientId: github.secret ? github.clientId : null });
         const s = storage();
         if (path === '/api/registry') return send(200, registrySnapshot(s));
         if (path === '/api/feedback') return send(200, { items: s.feedbackList.all().map(shapeFeedbackRow) });
@@ -500,14 +463,13 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
       let status = 201;
       let data;
       if (path === '/api/users') {
-        [status, data] = register(s, input);
+        [status, data] = await register(s, input);
       } else {
         const user = userFrom(s, input.userId);
         if (path === '/api/channels') data = createChannel(s, user, input);
         else if (path === '/api/channels/invite') { data = invite(s, user, input); status = 200; }
         else if (path === '/api/threads') data = createThread(s, user, input);
         else if (path === '/api/replies') data = createReply(s, user, input);
-        else if (path === '/api/registry') data = submitRegistryPackage(s, user, input);
         else if (path === '/api/feedback') data = submitFeedback(s, user, input);
         else { data = react(s, user, input); status = 200; }
       }

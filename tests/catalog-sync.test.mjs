@@ -39,7 +39,7 @@ test('promotion keeps order and curated labels, drops old measurements and PR li
   assert.equal(plugin.prNumber, undefined);
   assert.equal(plugin.testsPassing, undefined);
   assert.equal(plugin.status, 'on npm');
-  assert.match(plugin.npmCommand, /^npm install --save-dev @bndry\.dev\/example /);
+  assert.match(plugin.npmCommand, /^npm install --save-dev @bndry\.dev\/example$/);
   assert.deepEqual(await sync(next, fixture()), next);
 });
 

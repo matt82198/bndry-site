@@ -1,35 +1,34 @@
 # bndry.dev
 
-Threads about trust boundaries and a filterable marketplace registry of runtime guardrails. Developers open a channel, read the threads in it, sketch a system as a boundary diagram, and pin critiques to the node that worries them. The Registry lists official `@bndry.dev/*` packages alongside community submissions, with one-click copy install commands and a feature/bug tracker.
-
-The official guardrails live in [matt82198/bndry](https://github.com/matt82198/bndry), a Claude Code plugin marketplace. This repository is the site.
+The homepage demonstrates a denied edit and a shell retry in Claude Code. It gives visitors one install command for [permissions](https://github.com/matt82198/bndry/tree/main/plugins/permissions). The example is illustrative. The separate environment-file Edit rules in the managed settings sample are the tested fallback.
 
 ## Pages
 
-| Route | What it is |
+| Route | Purpose |
 |---|---|
-| `/` and `/registry` | Registry opens by default. Search official `@bndry.dev/*` packages and community submissions, copy install commands and managed settings, or submit feedback. `/guardrails` redirects to `/registry`. |
-| `/channels` | Browse and search threads across visible channels or filter by channel. Open a question to reply, react with an emoji, or select a diagram node. Only user votes count. Old home links with `?thread=` or `?channel=` redirect here and keep the query string. |
-| `GET /health` | Probes SQLite on every request. Returns 503 if the database is unwritable or locked. |
+| `/` | Permissions install, verification and limits |
+| `/registry` | Currently published versions on npm. Upcoming covers marketplace-only versions and proposals. |
+| `/channels` | Seeded threads are marked Example. User threads keep their original attribution. Legacy channel and thread URLs redirect here. |
+| `/privacy` | Account data and retention |
+| `/registry.json`, `/robots.txt`, `/llms.txt` | Machine-readable catalog and discovery |
+| `/managed-settings.json` | Reviewable example for admins. Preserve existing restrictions. |
+| `/health` | SQLite readiness check |
 
-## Keeping the Registry current
+## Registry builds
 
-Run `node scripts/sync-catalog.mjs --check` to compare the catalog with one commit of the public marketplace and the public npm registry. The daily **Registry audit** runs `--audit`, which also fails if any merged plugin is still waiting for its version on npm. Both commands leave the checkout untouched.
+`npm run build` refreshes the catalog from one marketplace revision, GitHub's open PRs and public npm metadata before Astro renders it. New proposals need a curated record with the matching plugins/{id} branch. Review hook labels, summaries and roles when changing packages. The Docker runtime copies the build's catalog so the API agrees with the HTML. The daily audit reports pending npm releases. A metadata error stops the build. The site never runs submitted package code.
 
-Run `node scripts/sync-catalog.mjs` to update the catalog. Review the diff, add roles and hook labels for new plugins, and verify open PR links for entries still in review. The npm button appears only when the default install resolves to the declared version. A missing package or a different version keeps the marketplace install available. Registry errors stop the update.
+`node scripts/check-installs.mjs` tests the displayed commands on Linux in fresh home directories. CI uses Claude Code 2.1.346 and Node 24.19.0. The npm command adds the dependency. To load it for one session, pass the installed directory to Claude Code with `--plugin-dir`.
 
-Build and test before opening a PR. For an outstanding release, check the package manifests and the [bndry release workflow](https://github.com/matt82198/bndry/blob/main/.github/workflows/publish.yml). After publication, sync again and verify the deployed homepage and `/api/registry`.
+For a separate managed settings check, run `node scripts/check-managed.mjs` on Linux after building. It needs bubblewrap with user namespaces, /usr/bin/node with Node 22.16+ and the native Claude Code 2.1.346 binary on PATH. It installs from GitHub in a throwaway config. A local endpoint then scripts the same Read and Edit calls against a dummy file. A control must write before the checks for a loaded module, throwing handler and missing plugin can pass. No live model tokens are used.
 
-## Identity: no password
+## Identity
 
-Anyone can read, browse, and filter. To post a thread, submit a registry package, or file a feature request / bug report, claim a `@username` with an email and a phone number. There is no sign-in step and no password anywhere.
+Reading and installing require no account. To offer GitHub sign-in, configure an OAuth app with callback `https://bndry.dev/` and supply `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to the server. The browser checks state and uses PKCE. The server exchanges the authorization code, reads the profile, discards the token and binds to a keyed digest of the immutable ID. No automatic linking by email or handle.
 
-- The `@username` is public. The email and phone number are never shown.
-- All three are unique IDs. A second claim that reuses any one of them is refused with `409`.
-- Email and phone are stored only as `HMAC-SHA256` digests. The key is a random 32-byte `bndry-pepper.bin` (mode `0600`) created beside the SQLite file, outside `dist/`.
-- Entering the same `(username, email, phone)` from another browser returns the same account (`200`). Any partial match is `409`, and the error never says who owns the value.
-- Phone numbers are compared as digits, so `(312) 555-0199`, `312-555-0199` and `+1 312 555 0199` are the same number.
-- Private channels are invisible to non-members. Invite by `@username`, registered email or registered phone; the email or phone only resolves to a username and is never echoed.
+Local registration uses a public username, hidden email and a random recovery key. Save the key before signing up. The server uses domain-separated HMAC-SHA256 with the existing 32-byte key file beside SQLite. The old phone_hash column holds a distinct recovery digest for new records. Old phone hashes are never used for authentication or invitations. Existing browser IDs continue to work. Previous phone-based users cannot reclaim by phone. Retain the database and key together.
+
+Community package submission is disabled on the server and in the UI. Existing rows are retained but excluded. Feature requests and bug reports are separate.
 
 ## API
 
@@ -38,14 +37,14 @@ All routes take and return JSON, check the request origin, cap bodies at 32 KiB,
 | Route | Purpose |
 |---|---|
 | `GET /api/forum` | Channels, threads and replies the caller may see. Send `X-Bndry-User-Id` to include private channels. |
-| `POST /api/users` | Claim or reclaim a `@username` (`username`, `email`, `phone`). |
+| `POST /api/users` | Local registration or GitHub code exchange. |
 | `POST /api/channels` | Create a public or private channel. |
 | `POST /api/channels/invite` | Add a registered user to a private channel. |
 | `POST /api/threads` | Start a thread, optionally with a boundary diagram. |
 | `POST /api/replies` | Reply, optionally pinned to a node and tagged. |
 | `POST /api/reactions` | Toggle a reaction on a reply. |
-| `GET /api/registry` | Official + community registry packages and submitted feature/bug reports. |
-| `POST /api/registry` | Submit a community package (reserves `@bndry.dev/*`, rejects shell metacharacters in install commands). |
+| `GET /api/registry` | Official registry packages and submitted feature/bug reports. |
+| `POST /api/registry` | Disabled (405). |
 | `GET /api/feedback` | Submitted feature requests and bug reports. |
 | `POST /api/feedback` | File a feature request or bug report under your `@username`. |
 

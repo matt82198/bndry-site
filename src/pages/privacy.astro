@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Privacy" activePath="/privacy">
+  <article>
+    <h1>Privacy</h1>
+    <p>You can browse and install plugins without a bndry account. Installing through the marketplace or npm contacts those services.</p>
+    <h2>When you post</h2>
+    <p>Your handle, public posts, replies, reactions and feedback may be visible to anyone. Private channel content is available to members and site operators. Keep credentials and personal details out of posts.</p>
+    <p>When GitHub sign-in is available, GitHub receives your sign-in request. We use your login to suggest a public handle and store a keyed digest of your GitHub ID. We request no additional scopes and discard the access token after the profile lookup.</p>
+    <p>Local registration stores keyed HMAC digests of your email and recovery key. Email supports private channel invitations. We no longer collect phone numbers. Older records may still contain keyed digests of previous numbers. They cannot be used to sign in.</p>
+    <h2>Storage and removal</h2>
+    <p>This browser stores your handle and account ID for posting. Treat the ID as a credential. Forgetting this browser clears the local sign-in. Keep your recovery key safe. Existing users who registered with a phone should keep their signed-in browser.</p>
+    <p>We use network addresses in memory for write limits. The hosting provider processes requests. Account records and contributions remain in the site database across restarts until removed. To request deletion, contact the <a href="https://github.com/matt82198">maintainer</a> with your public handle. Never send a recovery key or post private identifiers.</p>
+  </article>
+</BaseLayout>
+<style>article{max-width:70ch;margin:48px auto}h2{margin-top:28px}p{color:var(--text-muted);line-height:1.75}</style>

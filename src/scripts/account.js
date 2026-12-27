@@ -110,7 +110,7 @@ export function initAccount() {
   wired = true;
 
   for (const button of document.querySelectorAll(
-    '[data-open="composer"], [data-open="create"], [data-open="invite"], [data-open="submit-package"], [data-open="feedback"]',
+    '[data-open="composer"], [data-open="create"], [data-open="invite"], [data-open="feedback"]',
   )) {
     button.addEventListener('click', event => {
       if (me) return;
@@ -127,8 +127,10 @@ export function initAccount() {
     if (signout) signout.hidden = !me;
   });
 
-  submitForm('#identity form', async fields => {
-    const saved = await api('/api/users', fields, { anonymous: true });
+  const recovery = $('#identity [name="recovery"]');
+  if (recovery) recovery.defaultValue = crypto.randomUUID().replaceAll('-', '');
+
+  function signedIn(saved) {
     if (typeof saved.id !== 'string' || !saved.id.trim() || typeof saved.username !== 'string' || !saved.username.trim()) {
       throw new Error('Unexpected server response. Try again.');
     }
@@ -140,6 +142,12 @@ export function initAccount() {
     const next = pending;
     pending = null;
     if (next) setTimeout(next, 0);
+    if (recovery) recovery.defaultValue = crypto.randomUUID().replaceAll('-', '');
+  }
+  const github = $('[data-github]');
+  if (github) wireGithub(github, signedIn);
+  submitForm('#identity form', async fields => {
+    signedIn(await api('/api/users', fields, { anonymous: true }));
   });
 
   $('[data-signout]')?.addEventListener('click', () => {
@@ -165,3 +173,37 @@ export function initAccount() {
 }
 
 initAccount();
+
+// Start the OAuth round trip only when the host has configured a GitHub app.
+function wireGithub(button, signedIn) {
+  const key = 'bndry.github';
+  const query = new URLSearchParams(location.search);
+  if (query.has('state') && (query.has('code') || query.has('error'))) {
+    const pending = JSON.parse(sessionStorage.getItem(key) || 'null');
+    sessionStorage.removeItem(key);
+    history.replaceState(null, '', location.pathname);
+    if (pending && query.get('state') === pending.state && query.has('code')) {
+      api('/api/users', { code: query.get('code'), verifier: pending.verifier }, { anonymous: true })
+        .then(account => { signedIn(account); location.replace(pending.path); })
+        .catch(error => { openIdentity(button); $('#identity output').textContent = error.message; });
+    } else {
+      openIdentity(button);
+      $('#identity output').textContent = 'GitHub sign-in cancelled. Try again.';
+    }
+  }
+  api('/api/auth').then(({ clientId }) => {
+    if (!clientId) return;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const state = crypto.randomUUID();
+      const verifier = crypto.randomUUID() + crypto.randomUUID();
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      sessionStorage.setItem(key, JSON.stringify({ state, verifier, path: location.pathname + location.search }));
+      const params = new URLSearchParams({ client_id: clientId, redirect_uri: 'https://bndry.dev/',
+        state, code_challenge: challenge, code_challenge_method: 'S256', scope: '' });
+      location.assign('https://github.com/login/oauth/authorize?' + params);
+    });
+  }).catch(() => { /* Local registration stays available. */ });
+}

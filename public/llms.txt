@@ -1,0 +1,9 @@
+# bndry.dev
+
+> Claude Code plugins. Start with permissions. Read limitations before installing.
+
+- [Permissions and install](https://bndry.dev/)
+- [Registry](https://bndry.dev/registry)
+- [Machine-readable packages and limits](https://bndry.dev/registry.json)
+- [Managed settings example](https://bndry.dev/managed-settings.json)
+- [Privacy](https://bndry.dev/privacy)

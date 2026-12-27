@@ -58,9 +58,9 @@ export async function sync(current, request = fetch) {
       ...(old?.version === version && Number.isInteger(old.testsPassing) && { testsPassing: old.testsPassing }),
       role: old?.role ?? 'Plugin', status: published ? 'on npm' : 'merged', hooks: old?.hooks ?? [],
       repoUrl: 'https://github.com/' + marketplace + '/tree/main/' + path,
-      summary: old?.version === version && old.summary || summary,
+      summary: (old?.version === version && old.summary || summary).replace(/fail-closed /ig, ''),
       installCommand: `claude plugin marketplace add ${marketplace} && claude plugin install ${id}@bndry --scope user`,
-      ...(published && { npmCommand: `npm install --save-dev ${name} && claude --plugin-dir ./node_modules/${name}` }),
+      ...(published && { npmCommand: `npm install --save-dev ${name}` }),
       testCommand: old?.testCommand ?? 'npm test',
     });
   }
@@ -78,6 +78,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const file = new URL('../src/data/catalog.json', import.meta.url);
   const current = JSON.parse(readFileSync(file, 'utf8'));
   const next = await sync(current);
+  const pending = next.packages.filter(p => p.status === 'in review');
+  if (pending.length) {
+    const open = await json('https://api.github.com/repos/' + marketplace + '/pulls?state=open&per_page=100', fetch);
+    if (!Array.isArray(open) || open.length >= 100) throw Error('Incomplete pull request list');
+    next.packages = next.packages.filter(p => p.status !== 'in review' ||
+      open.some(pr => pr.number === p.prNumber && pr.head.ref === 'plugins/' + p.id));
+  }
+  for (const p of next.packages) {
+    if (!p.zeroDeps && p.status !== 'in review') throw Error('Runtime dependency found in ' + p.name);
+  }
   for (const pkg of next.packages) {
     if (audit && pkg.status === 'merged') {
       console.error('Pending npm release:', pkg.name, pkg.version);
