@@ -43,6 +43,9 @@ const markdown = pkg.id === 'permissions' ? guide?.replace(/## Pair it with mana
         <p>v{pkg.version} · {pkg.license} · Claude Code</p>
         {pkg.installCommand && <div class="installation">
           <h2>Install</h2>
+          {pkg.npmCommand && ((pkg.id === 'maps' && pkg.version === '0.1.0') ||
+            (pkg.id === 'hook-guidance' && pkg.version === '0.7.1')) &&
+            <p>Using a UTF-8 config with a byte order mark? Install through Claude Code for the fix. The npm version can miss these settings.</p>}
           {[[pkg.installCommand,'Claude Code'],[pkg.npmCommand,'npm']].map(([cmd, name]) => cmd && (
             <div><code>{cmd}</code><button type="button" class="btn sm" data-copy={cmd}>Copy {name} command</button></div>
           ))}

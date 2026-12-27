@@ -30,6 +30,20 @@ function fixture({ latest = version, status = 200, malformed, privatePkg, duplic
   };
 }
 
+test('transient upstream outages retry the same pinned file, with a three-attempt limit', async () => {
+  for (const outages of [1, 3]) {
+    const urls = [];
+    const read = async url => {
+      if (url.endsWith('/marketplace.json') && urls.push(url) <= outages) return new Response('', { status: 503 });
+      return fixture()(url);
+    };
+    if (outages === 1) await sync(catalog, read);
+    else await assert.rejects(sync(catalog, read), /HTTP 503/);
+    assert.equal(urls.length, Math.min(outages + 1, 3));
+    assert.equal(new Set(urls).size, 1);
+  }
+});
+
 test('promotion keeps order and curated labels, drops old measurements and PR links, and is idempotent', async () => {
   const next = await sync(catalog, fixture());
   const [plugin, other] = next.packages;

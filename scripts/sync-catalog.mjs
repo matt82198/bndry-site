@@ -1,13 +1,23 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const marketplace = 'matt82198/bndry';
 const registry = 'https://registry.npmjs.org/';
 const timeout = () => AbortSignal.timeout(20000);
 
+async function readRemote(url, request) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await request(url, { signal: timeout() });
+    if (attempt === 2 || ![502, 503, 504].includes(response.status)) return response;
+    await response.body?.cancel();
+    await delay(500 * 2 ** attempt);
+  }
+}
+
 async function json(url, request, allowMissing = false) {
-  const response = await request(url, { signal: timeout() });
+  const response = await readRemote(url, request);
   if (allowMissing && response.status === 404) return null;
   if (!response.ok) throw Error(url + ' HTTP ' + response.status);
   const result = await response.json();
@@ -51,7 +61,7 @@ export async function sync(current, request = fetch, docs = null) {
         !Array.isArray(plugin.network?.hosts) || plugin.network.hosts.length) throw Error('Invalid metadata for ' + id);
     const published = await onNpm(pkg, request);
     if (docs) {
-      const response = await request('https://raw.githubusercontent.com/' + marketplace + '/' + sha + '/' + path + '/README.md', { signal: timeout() });
+      const response = await readRemote('https://raw.githubusercontent.com/' + marketplace + '/' + sha + '/' + path + '/README.md', request);
       if (!response.ok) throw Error('Missing README for ' + id);
       const markdown = await response.text();
       if (!markdown.trim()) throw Error('Empty README for ' + id);
