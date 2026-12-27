@@ -50,10 +50,11 @@ function safeHttpsUrl(raw) {
 function packageCard(pkg) {
   const source = normalizeSource(pkg.source);
   const sourceLabel = SOURCE_LABELS[source];
+  const detail = source === 'official' && catalog.packages.some(p => p.id === pkg.id);
   const hooks = (pkg.hooks ?? []).map(h => `<span class="hook-chip">${esc(h)}</span>`).join('');
   const zeroChip = pkg.zeroDeps ? '<span class="hook-chip">zero-deps</span>' : '';
   const issueLink = pkg.id === 'secret-scanner'
-    ? '<a href="https://github.com/matt82198/bndry/issues/39">Track #39</a>' : '';
+    ? '<a href="https://github.com/matt82198/bndry/pull/45">Fix #45</a>' : '';
   const installBtn = pkg.installCommand
     ? `<button type="button" class="btn sm primary" data-copy="${esc(pkg.installCommand)}" aria-label="Copy install command for ${esc(pkg.name)}">Copy install command</button>`
     : '';
@@ -82,7 +83,10 @@ function packageCard(pkg) {
       </div>
       <span class="meta">v${esc(pkg.version)} · ${esc(pkg.license)}</span>
     </div>
-    <h2 class="pkg-title">${esc(pkg.name)}</h2>
+    <div class="pkg-heading">
+      <h2 class="pkg-title">${detail ? `<a href="/packages/${encodeURIComponent(pkg.id)}">${esc(pkg.name)}</a>` : esc(pkg.name)}</h2>
+      ${detail ? `<button class="star" type="button" data-star="${esc(pkg.id)}" aria-label="Star ${esc(pkg.name)}">☆</button>` : ''}
+    </div>
     <p class="pkg-byline">by ${esc(pkg.author || '@bndry')}</p>
     <p class="pkg-summary">${esc(pkg.summary)}</p>
     <div class="hook-chips">${hooks}${zeroChip}${issueLink}</div>
@@ -101,6 +105,7 @@ function renderPackages() {
   const count = $('#registry-count');
   if (count) count.textContent = visible.length + (visible.length === 1 ? ' package' : ' packages');
   if (grid) grid.innerHTML = visible.map(packageCard).join('');
+  if (typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('bndry:cards'));
   if (empty) empty.hidden = visible.length > 0;
   for (const btn of document.querySelectorAll('[data-filter-role]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.filterRole === state.role));

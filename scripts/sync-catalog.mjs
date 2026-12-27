@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
@@ -28,7 +28,7 @@ async function onNpm({ name, version, private: hidden }, request) {
   return version === latest && !pkg.deprecated;
 }
 
-export async function sync(current, request = fetch) {
+export async function sync(current, request = fetch, docs = null) {
   if (current.marketplace !== marketplace || !Array.isArray(current.packages)) throw Error('Invalid site catalog');
   const packages = new Map(current.packages.map(p => [p.id, p]));
   if (packages.size !== current.packages.length) throw Error('Duplicate catalog id');
@@ -50,6 +50,13 @@ export async function sync(current, request = fetch) {
         !/^\d+\.\d+\.\d+$/.test(version) || license !== 'MIT' || typeof summary !== 'string' || !summary.trim() ||
         !Array.isArray(plugin.network?.hosts) || plugin.network.hosts.length) throw Error('Invalid metadata for ' + id);
     const published = await onNpm(pkg, request);
+    if (docs) {
+      const response = await request('https://raw.githubusercontent.com/' + marketplace + '/' + sha + '/' + path + '/README.md', { signal: timeout() });
+      if (!response.ok) throw Error('Missing README for ' + id);
+      const markdown = await response.text();
+      if (!markdown.trim()) throw Error('Empty README for ' + id);
+      docs[id] = { sha, markdown };
+    }
     const old = packages.get(id);
     packages.set(id, {
       id, name, version, license,
@@ -77,7 +84,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } });
   const file = new URL('../src/data/catalog.json', import.meta.url);
   const current = JSON.parse(readFileSync(file, 'utf8'));
-  const next = await sync(current);
+  const docs = check || audit ? null : {};
+  const next = await sync(current, fetch, docs);
+  if (docs) {
+    mkdirSync('.astro', { recursive: true });
+    writeFileSync('.astro/package-docs.json', JSON.stringify(docs));
+  }
   const pending = next.packages.filter(p => p.status === 'in review');
   if (pending.length) {
     const open = await json('https://api.github.com/repos/' + marketplace + '/pulls?state=open&per_page=100', fetch);

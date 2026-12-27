@@ -24,7 +24,7 @@ const available = packages.filter(p => p.status === 'on npm');
         <h1>Registry</h1>
         <p class="lead">
           Claude Code plugins from <a href="https://github.com/matt82198/bndry">{catalog.marketplace}</a>.
-          Upcoming includes marketplace-only releases and open proposals. Publication does not imply an independent audit.
+          Open a package to read its guide, see how it works or join the discussion.
         </p>
       </div>
       <div class="registry-head-actions">
@@ -52,6 +52,7 @@ const available = packages.filter(p => p.status === 'on npm');
       </div>
     </div>
 
+    <output data-activity role="status"></output>
     <div id="registry-grid" class="registry-grid">
       {packages.map(pkg => (
         <article hidden={pkg.status !== 'on npm'} class="registry-card" data-pkg-id={pkg.id} data-role={pkg.role} data-source="official" data-status={pkg.status}>
@@ -65,13 +66,16 @@ const available = packages.filter(p => p.status === 'on npm');
             </div>
             <span class="meta">v{pkg.version} · {pkg.license}</span>
           </div>
-          <h2 class="pkg-title">{pkg.name}</h2>
+          <div class="pkg-heading">
+            <h2 class="pkg-title"><a href={'/packages/' + pkg.id}>{pkg.name}</a></h2>
+            <button class="star" type="button" data-star={pkg.id} aria-label={'Star ' + pkg.name}>☆</button>
+          </div>
           <p class="pkg-byline">by @bndry</p>
           <p class="pkg-summary">{pkg.summary}</p>
           <div class="hook-chips">
             {pkg.hooks.map(hook => <span class="hook-chip">{hook}</span>)}
             {pkg.zeroDeps && <span class="hook-chip">zero-deps</span>}
-            {pkg.id === 'secret-scanner' && <a href="https://github.com/matt82198/bndry/issues/39">Track #39</a>}
+            {pkg.id === 'secret-scanner' && <a href="https://github.com/matt82198/bndry/pull/45">Fix #45</a>}
           </div>
           <div class="registry-card-actions">
             {pkg.installCommand && (
@@ -120,5 +124,6 @@ const available = packages.filter(p => p.status === 'on npm');
 
   <script>
     import '../scripts/registry.js';
+    import '../scripts/packages.js';
   </script>
 </BaseLayout>

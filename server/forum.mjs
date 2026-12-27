@@ -64,6 +64,14 @@ function open(database) {
       CREATE TABLE IF NOT EXISTS reactions (
         reply_id TEXT NOT NULL, username TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (reply_id, username, key)
       );
+      CREATE TABLE IF NOT EXISTS package_stars (
+        package TEXT NOT NULL, username TEXT NOT NULL, PRIMARY KEY(package, username)
+      );
+      CREATE TABLE IF NOT EXISTS package_comments (
+        id INTEGER PRIMARY KEY, package TEXT NOT NULL, author TEXT NOT NULL,
+        body TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS package_history ON package_comments(package, id);
       CREATE TABLE IF NOT EXISTS registry_packages (
         id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, role TEXT NOT NULL, version TEXT NOT NULL,
         license TEXT NOT NULL, summary TEXT NOT NULL, install_command TEXT NOT NULL, npm_command TEXT,
@@ -115,6 +123,11 @@ function open(database) {
       addThread,
       replies: db.prepare('SELECT * FROM replies ORDER BY created_at, rowid'),
       addReply,
+      stars: db.prepare('SELECT package, COUNT(*) AS count, MAX(username = ?) AS mine FROM package_stars GROUP BY package'),
+      star: db.prepare('INSERT OR IGNORE INTO package_stars (package, username) VALUES (?, ?)'),
+      unstar: db.prepare('DELETE FROM package_stars WHERE package = ? AND username = ?'),
+      comments: db.prepare('SELECT id, author, body, created_at AS createdAt FROM package_comments WHERE package = ? ORDER BY id DESC LIMIT 100'),
+      comment: db.prepare('INSERT INTO package_comments (package, author, body, created_at) VALUES (?, ?, ?, ?)'),
       reactions: db.prepare('SELECT reply_id AS reply, username, key FROM reactions'),
       hasReaction: db.prepare('SELECT 1 AS found FROM reactions WHERE reply_id = ? AND username = ? AND key = ?'),
       addReaction: db.prepare('INSERT INTO reactions (reply_id, username, key) VALUES (?, ?, ?)'),
@@ -377,6 +390,11 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     };
   }
 
+  function packageName(id) {
+    if (!officialPackages.some(p => p.id === id)) throw new HttpError(404, 'Unknown package.');
+    return id;
+  }
+
   function registrySnapshot(s) {
     return {
       packages: officialPackages,
@@ -411,6 +429,7 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
     const routes = {
       '/api/auth': ['GET'], '/api/forum': ['GET'], '/api/users': ['POST'], '/api/channels': ['POST'], '/api/channels/invite': ['POST'],
       '/api/threads': ['POST'], '/api/replies': ['POST'], '/api/reactions': ['POST'],
+      '/api/stars': ['GET', 'POST'], '/api/comments': ['GET', 'POST'],
       '/api/registry': ['GET'], '/api/feedback': ['GET', 'POST'],
     };
     if (!Object.hasOwn(routes, path)) return send(404, { error: 'Not found.' });
@@ -427,6 +446,11 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
         if (path === '/api/feedback') return send(200, { items: s.feedbackList.all().map(shapeFeedbackRow) });
         const id = req.headers['x-bndry-user-id'];
         const user = typeof id === 'string' && id ? s.userById.get(id) : undefined;
+        if (path === '/api/stars') return send(200, { stars: s.stars.all(user?.username ?? '') });
+        if (path === '/api/comments') {
+          const pkg = packageName(new URL(req.url, 'http://localhost').searchParams.get('package'));
+          return send(200, { comments: s.comments.all(pkg) });
+        }
         return send(200, snapshot(s, user?.username));
       }
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) {
@@ -466,6 +490,17 @@ export function createForumHandler({ database = join(homedir(), '.bndry-forum.sq
         [status, data] = await register(s, input);
       } else {
         const user = userFrom(s, input.userId);
+        if (path === '/api/stars') {
+          const pkg = packageName(input.package);
+          if (typeof input.starred !== 'boolean') throw new HttpError(400, 'Specify a star state.');
+          (input.starred ? s.star : s.unstar).run(pkg, user.username);
+          return send(200, { stars: s.stars.all(user.username) });
+        }
+        if (path === '/api/comments') {
+          const pkg = packageName(input.package);
+          s.comment.run(pkg, user.username, text(input.body, 'a comment', 3000), new Date().toISOString());
+          return send(201, { comments: s.comments.all(pkg) });
+        }
         if (path === '/api/channels') data = createChannel(s, user, input);
         else if (path === '/api/channels/invite') { data = invite(s, user, input); status = 200; }
         else if (path === '/api/threads') data = createThread(s, user, input);

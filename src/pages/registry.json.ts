@@ -2,7 +2,7 @@ import catalog from '../data/catalog.json';
 
 export function GET() {
   return Response.json(catalog.packages.map(p => ({
-    name: p.name, status: p.status, version: p.version, hooks: p.hooks,
+    name: p.name, page: '/packages/' + p.id, status: p.status, version: p.version, hooks: p.hooks,
     install: p.installCommand ?? null, source: p.repoUrl,
     limitations: [
       p.status === 'in review' ? 'Under review. No install available.' :

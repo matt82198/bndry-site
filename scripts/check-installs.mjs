@@ -8,7 +8,7 @@ import catalog from '../src/data/catalog.json' with { type: 'json' };
 
 const index = JSON.parse(readFileSync('dist/registry.json'));
 assert.equal(index.length, catalog.packages.length);
-const pages = ['dist/index.html', 'dist/registry/index.html'].map(path => readFileSync(path, 'utf8'));
+const pages = ['dist/index.html', 'dist/registry/index.html', ...catalog.packages.map(p => 'dist/packages/' + p.id + '/index.html')].map(path => readFileSync(path, 'utf8'));
 const buttons = pages.flatMap(html => Array.from(html.matchAll(/data-copy="([^"]+)"/g), m => m[1].replaceAll('&amp;', '&')))
   .filter(cmd => !cmd.startsWith('{'));
 const commands = new Set(catalog.packages.flatMap(p => [p.installCommand, p.npmCommand]).filter(Boolean));
@@ -19,6 +19,10 @@ for (const cmd of commands) {
   try {
     const env = { ...process.env, HOME: cwd, CLAUDE_CONFIG_DIR: join(cwd, 'cfg'), npm_config_ignore_scripts: 'true' };
     function run(file, ...args) {
+      if (process.platform === 'win32' && file === 'npm') {
+        args.unshift(join(process.execPath, '..', 'node_modules', 'npm', 'bin', 'npm-cli.js'));
+        file = process.execPath;
+      }
       return execFileSync(file, args, { cwd, env, timeout: 120000, encoding: 'utf8' });
     }
     const marketplace = /^claude plugin marketplace add matt82198\/bndry && claude plugin install ([a-z0-9-]+)@bndry --scope user$/.exec(cmd);

@@ -1,5 +1,14 @@
 # bndry.dev
 
+## Package pages
+
+Open `/packages/permissions` for a working example. Each catalog entry gets a README, architecture and public discussion. The build pins developer documentation to the same GitHub commit as the marketplace. A preview uses the reviewed local guide until its source lands. The original README remains linked. Install status and permission guidance use the site's verified instructions.
+
+Add the summary, example, three architecture steps and limitation to `src/data/guides.json` using the package ID. For a custom diagram, provide `src/package-pages/<id>.html` and optionally `<id>.css`. Use a static HTML fragment with classes. The build strips active content and the browser isolates the result in a sandbox with external requests disabled. Use the three text steps to describe the diagram for assistive technology.
+
+Stars are per account. Package discussions show the newest 100 comments. Both use the existing SQLite volume and write limits.
+
+
 The homepage demonstrates a denied edit and a shell retry in Claude Code. It gives visitors one install command for [permissions](https://github.com/matt82198/bndry/tree/main/plugins/permissions). The example is illustrative. The separate environment-file Edit rules in the managed settings sample are the tested fallback.
 
 ## Pages

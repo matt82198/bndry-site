@@ -72,6 +72,14 @@ textarea { resize: vertical; }
 ::placeholder { color: var(--text-dim); opacity: 1; }
 [hidden] { display: none !important; }
 
+.pkg-heading {display:flex;justify-content:space-between;gap:10px;align-items:center}
+.pkg-heading h2 {margin:0;min-width:0}
+.pkg-heading a {color:var(--text)}
+.pkg-heading a:hover {color:var(--active)}
+.star {display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:58px;min-height:38px;padding:4px 10px;font:600 16px var(--font-mono);color:var(--text);background:var(--surface);border:1px solid var(--border-bright);border-radius:7px;white-space:pre}
+.star:hover,.star[aria-pressed=true] {color:#ffd473;border-color:#b48a39}
+[data-activity] {display:block;color:var(--active)}
+[data-activity]:not(:empty) {padding-block:10px}
 .site-header { border-bottom: 1px solid var(--border); background: var(--bg-rail); }
 .header-inner, .brand, .nav-links, .footer-inner { display: flex; align-items: center; }
 .header-inner { gap: clamp(18px, 3vw, 52px); min-height: 66px; }

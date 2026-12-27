@@ -14,6 +14,34 @@ const sam = { username: '@sam', email: 'sam@example.org', recovery: 'b'.repeat(3
 // Servers started in a test, so the scratch directory is removed only after every database is closed.
 const running = new WeakMap();
 
+test('package stars are per account, reversible and persistent, comments stay on their package', async t => {
+  const db = scratch(t);
+  const a = await start(t, db);
+  const user = await a.join(robin);
+  const other = await a.join(sam);
+  const star = { userId: user.id, package: 'permissions', starred: true };
+  assert.equal((await a.post('/api/stars', { package: 'permissions' })).status, 401);
+  assert.equal((await a.post('/api/stars', { ...star, package: 'unknown' })).status, 404);
+  for (let i = 0; i < 2; i++) {
+    const response = await a.post('/api/stars', star);
+    assert.deepEqual(response.body.stars, [{ package: 'permissions', count: 1, mine: 1 }]);
+  }
+  assert.equal((await a.post('/api/comments', { ...star, body: '  ' })).status, 400);
+  assert.equal((await a.post('/api/comments', { ...star, body: 'Works here.' })).status, 201);
+  await a.stop();
+  const b = await start(t, db);
+  assert.deepEqual((await b.get('/api/stars')).body.stars, [{ package: 'permissions', count: 1, mine: 0 }]);
+  const added = await b.post('/api/stars', { ...star, userId: other.id });
+  assert.equal(added.body.stars[0].count, 2);
+  assert.deepEqual((await b.post('/api/stars', { ...star, starred: false })).body.stars,
+    [{ package: 'permissions', count: 1, mine: 0 }]);
+  assert.deepEqual((await b.get('/api/comments?package=maps')).body.comments, []);
+  const [reply] = (await b.get('/api/comments?package=permissions')).body.comments;
+  assert.equal(reply.author, robin.username);
+  assert.equal(reply.body, 'Works here.');
+  assert.ok(!JSON.stringify(reply).includes(user.id));
+});
+
 async function start(t, database = ':memory:', options = {}) {
   const { createForumHandler } = await import('../server/forum.mjs');
   const handler = createForumHandler({ database, ...options });

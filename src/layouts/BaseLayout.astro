@@ -11,7 +11,7 @@ interface Props {
 
 const {
   title,
-  description = 'Developer threads about trust boundaries, plus the @bndry.dev/* package registry.',
+  description = 'Plugins for Claude Code. Browse documentation, installation instructions and discussions.',
   activePath,
   wide = false,
 } = Astro.props;
@@ -41,9 +41,9 @@ const {
           <a href="/channels" aria-current={activePath === '/channels' ? 'location' : undefined}>Discussions</a>
         </nav>
         <div class="header-actions">
-          <button type="button" class="btn sm" id="feedback-trigger" data-open="feedback">Feature / Bug</button>
+          <button type="button" class="btn sm" id="feedback-trigger" data-open="feedback">Feedback</button>
           <button type="button" class="btn sm identity-btn" id="identity-trigger" data-open="identity">
-            <span id="identity-label">Claim a username</span>
+            <span id="identity-label">Sign in</span>
           </button>
         </div>
       </div>
@@ -62,7 +62,7 @@ const {
 
     <dialog id="identity" aria-labelledby="identity-title">
       <form>
-        <h2 id="identity-title">Claim your @username</h2>
+        <h2 id="identity-title">Sign in or claim a username</h2>
         <button type="button" class="btn primary" data-github hidden>Continue with GitHub</button>
         <p>For a local account, save the generated recovery key before submitting. To sign in again, enter your saved key, username and email. Only your username is public. <a href="/privacy">Privacy</a></p>
         <label>Username<input name="username" placeholder="@river" maxlength="33" required autofocus autocomplete="username" /></label>

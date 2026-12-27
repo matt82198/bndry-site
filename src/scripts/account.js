@@ -27,7 +27,7 @@ export function currentAccount() {
 
 export function renderIdentity() {
   const label = $('#identity-label');
-  if (label) label.textContent = me ? me.username : 'Claim a username';
+  if (label) label.textContent = me ? me.username : 'Sign in';
 }
 
 export function setSiteStatus(message) {

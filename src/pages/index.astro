@@ -8,16 +8,20 @@ if (!guard?.installCommand) throw Error('Missing permissions install');
   <section class="intro-grid">
     <div>
       <h1>Claude was denied an edit. Then it tried the shell.</h1>
-      <p class="explain">With <strong>permissions</strong>, Claude Code remembers which path you denied. A retry from another tool can ask for your approval again.</p>
+      <p class="explain">bndry makes plugins for Claude Code. Start with <a href="/packages/permissions">permissions</a> to flag a second attempt at the same file, even when Claude switches tools.</p>
+      <a class="browse" href="/registry">Browse all {catalog.packages.length} packages <span aria-hidden="true">→</span></a>
       <a class="jump" href="#install">Jump to install</a>
     </div>
     <figure>
-      <figcaption>Example session <span>Same target · .env</span></figcaption>
+      <figcaption><span class="dots" aria-hidden="true">● ● ●</span> Claude Code demo <span>.env</span></figcaption>
       <ol>
         <li><code>Edit(".env")</code><strong>You deny the edit</strong></li>
         <li><code>PowerShell("Clear-Content .env")</code><strong>Approval required</strong></li>
       </ol>
-      <p>The file stays unchanged unless you approve the retry.</p>
+      <div class="decision">
+        <p id="effect" aria-live="polite">Allow the shell to clear this file?</p>
+        <button class="btn sm" id="deny" type="button">Deny retry</button>
+      </div>
     </figure>
   </section>
   <section class="install" id="install">
@@ -32,19 +36,27 @@ if (!guard?.installCommand) throw Error('Missing permissions install');
   <section class="limits">
     <div><h2>What gets blocked?</h2>
       <p>The plugin can ask or deny. An approval prompt still lets you proceed. It cannot prevent every shell write or protect you when its module is missing.</p>
-      <a href={guard.repoUrl}>Read the source and tests</a>
+      <a href="/packages/permissions#architecture">See how permissions works</a>
     </div>
     <div><h2>Managing a team?</h2>
       <p>Review the separate Edit rules for <code>.env</code> and <code>.env.*</code>. A managed-only hook policy can skip cached plugins. Keep existing restrictions in place.</p>
       <a href="/managed-settings.json">Review managed settings</a>
     </div>
   </section>
-  <p class="more"><a href="/registry">Browse all Claude Code plugins</a></p>
+  <script>
+    const deny = document.querySelector<HTMLButtonElement>('#deny')!;
+    const effect = document.querySelector('#effect')!;
+    deny.addEventListener('click', () => {
+      const denied = deny.classList.toggle('denied');
+      effect.textContent = denied ? 'Denied. The .env file stays unchanged.' : 'Allow the shell to clear this file?';
+      deny.textContent = denied ? 'Try again' : 'Deny retry';
+    });
+  </script>
 </BaseLayout>
 <style>
   .intro-grid,.limits {display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(28px,5vw,78px);align-items:center}
-  .intro-grid {padding:clamp(32px,6vw,90px) 0 clamp(28px,4vw,62px)}
-  h1 {font-size:clamp(39px,5vw,69px);line-height:1.04;letter-spacing:-.052em;text-wrap:balance}
+  .intro-grid {padding:clamp(20px,4vw,60px) 0 clamp(28px,4vw,62px)}
+  h1 {font-size:clamp(34px,4.7vw,64px);line-height:1.04;letter-spacing:-.052em;text-wrap:balance}
   p {color:var(--text-muted);margin:10px 0;line-height:1.6}
   strong {color:var(--text)}
   .explain {font-size:clamp(17px,1.55vw,21px);max-width:46ch;margin-top:22px}
@@ -65,7 +77,22 @@ if (!guard?.installCommand) throw Error('Missing permissions install');
   .command button {flex-shrink:0}
   .limits {align-items:start}
   .limits h2 {font-size:21px}
-  .more {margin-bottom:48px}
+  .dots {letter-spacing:2px;color:var(--border-bright)}
+  .browse {display:inline-block;margin-top:10px;font-weight:600}
+  .browse span {padding-left:5px}
+  figcaption {align-items:center;justify-content:flex-start;font-size:14px;font-family:var(--font-mono)}
+  figcaption span:last-child {margin-left:auto}
+  figure {background:var(--bg-code);border-color:#354764}
+  figure code,.command code {background:none;padding:0}
+  .decision {padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border)}
+  .decision p {margin:0}
+  .decision button {flex-shrink:0}
+  .decision:has(.denied) p {color:#85e7ca}
+  .command .btn {background:#86e5ce;border-color:#86e5ce;color:#092421;font-weight:700}
+  .command .btn:hover {background:#b7f7e8}
+  .explain a {font-weight:600}
+  .command{padding:14px 18px}
+  .jump {margin-left:1em}
   .jump {display:none}
-  @media(max-width:780px){.jump{display:inline-block}.intro-grid,.limits{grid-template-columns:minmax(0,1fr)}.command{align-items:stretch;flex-direction:column;gap:12px}.intro-grid{padding-top:24px}}
+  @media(max-width:780px){.jump{display:inline-block}.intro-grid,.limits{grid-template-columns:minmax(0,1fr)}.command{align-items:stretch;flex-direction:column;gap:12px}.intro-grid{padding-top:16px}.browse,.jump{font-size:14px}.jump{margin-left:8px}figcaption{padding:12px 16px}ol{margin:18px 14px}.decision{padding:14px}.explain{margin-top:16px}}
 </style>

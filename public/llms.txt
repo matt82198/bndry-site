@@ -4,6 +4,8 @@
 
 - [Permissions and install](https://bndry.dev/)
 - [Registry](https://bndry.dev/registry)
+- [Permissions README](https://bndry.dev/packages/permissions)
+- [Permissions architecture](https://bndry.dev/packages/permissions#architecture)
 - [Machine-readable packages and limits](https://bndry.dev/registry.json)
 - [Managed settings example](https://bndry.dev/managed-settings.json)
 - [Privacy](https://bndry.dev/privacy)

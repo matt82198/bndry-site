@@ -1,0 +1,130 @@
+{
+  "permissions": [
+    "Keep a denied edit from slipping through a different tool.",
+    "You deny an edit to .env. A shell command aimed at that same file can trigger a fresh approval request.",
+    "Requested path",
+    "Check policy and prior denials",
+    "Ask or deny",
+    "A prompt still lets you approve. A missing or crashed module cannot protect a file. Use managed Edit rules separately."
+  ],
+  "hook-guidance": [
+    "Remind Claude to read a file before changing it.",
+    "Claude opens the Edit tool for a file it has not read. The tool description can show a reminder before the edit.",
+    "Tool discovered",
+    "Look up session history",
+    "Attach guidance",
+    "A reminder can influence a choice. It cannot force Claude to follow it."
+  ],
+  "maps": [
+    "Show Claude the right workspace map when it delegates.",
+    "When Claude discovers Agent or Task, the plugin can point it at the top headings of your project maps.",
+    "Agent or Task",
+    "Find map files",
+    "Add paths and headings",
+    "Keep your map files up to date. The plugin does not verify their contents."
+  ],
+  "review-workflow": [
+    "Give reviewers separate instructions for the same change.",
+    "One reviewer gets the diff. Another gets context so you can compare the two judgments.",
+    "Review task",
+    "Add review hints",
+    "Compare findings",
+    "This guides the review process. Verify findings against the code."
+  ],
+  "file-leases": [
+    "Keep parallel workers from editing the same file.",
+    "Two workers claim one path. The first gets a lease. The other has to wait or pick a different file.",
+    "File path",
+    "Normalize and claim",
+    "Check the lease",
+    "Writers must participate in the lease system."
+  ],
+  "secret-scanner": [
+    "Check staged files and commits for exposed credentials.",
+    "Run the scanner before a push. A match reports where to look without printing the full value.",
+    "Git objects",
+    "Scan locally with Python",
+    "Report masked matches",
+    "Requires Python 3. Known limits (#39) were addressed in PR #45. No pattern scanner detects every secret."
+  ],
+  "output-cap": [
+    "Keep long command output out of the conversation.",
+    "A long test run leaves a short preview in context. The complete log stays on disk for later inspection.",
+    "Command output",
+    "Archive and hash",
+    "Return a preview",
+    "The archive contains full output. Protect it like the original log."
+  ],
+  "gate-inventory": [
+    "Find checks your project defines but never runs.",
+    "Compare configured checks with their callers to catch a script that disappeared from CI.",
+    "Gate definitions",
+    "Inspect callers",
+    "List unwired checks",
+    "Static wiring does not prove a check passed."
+  ],
+  "lane-lifecycle": [
+    "Keep subagent work bounded.",
+    "Use limits on delegation and check for messages that still need to be delivered.",
+    "Subagent request",
+    "Check lifecycle rules",
+    "Allow or stop",
+    "Only activity visible to the configured hooks is covered."
+  ],
+  "model-ladder": [
+    "Start small and reserve larger models for harder work.",
+    "A worker that fails a task can qualify for a larger model under your escalation rules.",
+    "Task and model",
+    "Check attempt history",
+    "Allow or refuse",
+    "A larger model is never a guarantee of success."
+  ],
+  "lane-contract": [
+    "Give every worker a clear assignment.",
+    "A build task needs a purpose. A read-only assignment should not tell a worker to edit files.",
+    "Worker brief",
+    "Check purpose and scope",
+    "Return missing details",
+    "Brief checks cannot assess whether the plan is correct."
+  ],
+  "claim-binding": [
+    "Check whether a completion claim has evidence.",
+    "A worker reports a task as done. The proposed checker compares that claim with the recorded work.",
+    "Completion claim",
+    "Find supporting events",
+    "Report missing evidence",
+    "A recorded action can still produce the wrong result."
+  ],
+  "receipt-gate": [
+    "Check whether test results belong to this version of the code.",
+    "A proposed verifier compares the tested tree and the current tree before trusting a signed result.",
+    "Test results",
+    "Verify signer and tree",
+    "Accept or reject receipt",
+    "The signing key and test selection still matter."
+  ],
+  "trust-boundary": [
+    "Keep sensitive edits inside the assigned worktree.",
+    "The proposal checks an upcoming action against the worktree and branch policy.",
+    "Tool request",
+    "Check branch and location",
+    "Record the decision",
+    "Only actions handled by the configured integration are covered."
+  ],
+  "test-isolation": [
+    "Keep test runs away from personal configuration.",
+    "The proposed runner gives tests a temporary home and checks for unexpected changes after they exit.",
+    "Test command",
+    "Isolate home and Git",
+    "Check for side effects",
+    "This is intended for test hygiene. Run untrusted code in an isolated environment."
+  ],
+  "doctor": [
+    "Find setup problems before starting a session.",
+    "The proposed diagnostic checks prerequisites, hook setup and abandoned file claims without changing them.",
+    "Local configuration",
+    "Inspect prerequisites",
+    "Report setup problems",
+    "Diagnostics report what they can inspect and leave fixes to you."
+  ]
+}

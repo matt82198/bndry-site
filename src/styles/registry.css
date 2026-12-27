@@ -63,7 +63,7 @@
 
 .registry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
   gap: 18px;
 }
 .registry-card {
@@ -78,6 +78,14 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .registry-card:hover { border-color: var(--border-bright); }
+.registry-card {position:relative}
+.registry-card .pkg-title a::after {content:'';position:absolute;inset:0}
+.registry-card :is(button,.hook-chips a,.registry-card-actions a) {position:relative;z-index:1}
+.registry-card .pkg-title a {font-size:clamp(15px, 1.7vw, 19px)}
+.registry-card .pkg-byline {display:none}
+.registry-card .source-pill.official {display:none}
+.registry-card .status-pill {text-transform:none;letter-spacing:0}
+@media(max-width:550px){.registry-card{padding:15px}.registry-card-top{gap:6px}.registry-card .star{min-width:48px}.registry-card .pkg-heading{gap:7px}.registry-page .registry-head-actions{display:none}}
 .registry-card-top {
   display: flex;
   align-items: center;
